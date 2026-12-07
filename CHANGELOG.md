@@ -6,6 +6,32 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+Against the `/v1` document with OpenAPI fingerprint
+`04b0ad201985ddb90bfc723ef3c58ca9c6c30d48518668fbd4d3defc0f0532b0`. Its inbound API (`/v1/inbound/...`, an
+invite-only preview) and its error codes are not in the client yet; `SpecTest` leaves them out until they are.
+
+### Added
+
+- `WebhookEvent::$inbound`: the received message of an `inbound.received.v1` event (`InboundReceivedData`, with its
+  envelope, addresses, headers, attachment metadata, SPF/DKIM/DMARC/ARC results and spam score).
+- `getEmailProblems()` (`EmailProblems`, `EmailProblemGroup`, `DomainCount`): the messages of the last 24 hours or 7
+  days that are deferred, bounced, complained or expired, per status and reason.
+- `listSuppressions(address:)`, to look up one whole address.
+- `ApiProjectUsage::$received`, the inbound mail a project received.
+- `DomainStatus::PartiallyVerified`, `DomainResponse::$checkFailedAt` and `$newRecords`, `DnsRecord::$newValue` and
+  `$newName` (the move to Postilio's new record names), `DmarcCheck::$policy` and `$testing`.
+- `WebhookEventType::Inbound`; `content_expired` as a delivery's `lastError`.
+- PHP 8.6.
+
+### Changed
+
+- The scopes in the doc comments: listing suppressions needs `suppressions:read`, reading webhook endpoints and
+  deliveries `webhooks:read` (or the `:manage` scope, as before).
+
+### Fixed
+
+- `WebhookEvent::parse()` threw on an `inbound.received.v1` event ("The field to is not a string or null").
+
 ## [0.1.0-alpha.1] - 2026-10-15
 
 First version, against the alpha of the Postilio API (`/v1`, OpenAPI fingerprint

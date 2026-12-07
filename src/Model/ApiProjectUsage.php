@@ -18,6 +18,8 @@ final class ApiProjectUsage
         public readonly int $delivered,
         public readonly int $bounced,
         public readonly int $complained,
+        /** Inbound mail the project received, which counts in the monthly volume like a sent message; null when its organization does not receive mail. */
+        public readonly ?int $received = null,
     ) {}
 
     /**
@@ -37,6 +39,7 @@ final class ApiProjectUsage
             Json::int($data, 'delivered'),
             Json::int($data, 'bounced'),
             Json::int($data, 'complained'),
+            Json::nullableInt($data, 'received'),
         );
     }
 }

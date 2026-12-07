@@ -1,0 +1,29 @@
+{
+  "id": "01a1081b-eb5c-7685-ab38-fdd4a4ab10e5",
+  "name": "mail.example.com",
+  "status": "partially_verified",
+  "checkedAt": "2026-12-01T10:00:00+00:00",
+  "checkFailedAt": "2026-12-01T10:05:00+00:00",
+  "records": [
+    { "type": "CNAME", "name": "pst202610._domainkey.mail.example.com", "value": "pst202610.ft6sub3lbo.dkim.postilio.eu",
+      "status": "found", "newValue": "pst1.ft6sub3lbo.dkim.pstlmta.net", "newName": "pst1._domainkey.mail.example.com" },
+    { "type": "CNAME", "name": "bounce.mail.example.com", "value": "rp.postilio.eu", "status": "found",
+      "newValue": "rp.pstlmta.net", "newName": "pst-bounces.mail.example.com" }
+  ],
+  "newRecords": [
+    { "type": "CNAME", "name": "pst2._domainkey.mail.example.com", "value": "pst2.ft6sub3lbo.dkim.pstlmta.net", "status": "missing" }
+  ],
+  "createdAt": "2026-10-04T18:10:09.884+00:00",
+  "addedBy": "Ada Lovelace",
+  "failingSince": null,
+  "sent30d": 1250,
+  "dmarc": {
+    "status": "monitoring",
+    "policyDomain": "mail.example.com",
+    "records": ["v=DMARC1; p=none"],
+    "issues": ["no_reports"],
+    "policy": "none",
+    "testing": false
+  },
+  "platformKey": { "type": "TXT", "name": "pst202610.ft6sub3lbo.dkim.postilio.eu", "status": "published" }
+}

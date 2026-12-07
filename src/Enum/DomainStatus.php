@@ -12,6 +12,11 @@ enum DomainStatus: string
     /** Not all records found yet; nothing can be sent from it. */
     case Pending = 'pending';
 
+    /**
+     * Everything needed to send is found, so it sends as verified; the DKIM record of its second selector is missing,
+     * and without it Postilio cannot replace the key later without your help.
+     */
+    case PartiallyVerified = 'partially_verified';
     /** All records found. */
     case Verified = 'verified';
 

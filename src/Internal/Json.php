@@ -59,6 +59,18 @@ final class Json
         return \is_int($value) ? $value : throw self::invalid($key, 'an integer');
     }
 
+    /**
+     * A number; JSON writes a whole one without a decimal point, so an integer is read as a float too.
+     *
+     * @param array<mixed> $data
+     */
+    public static function float(array $data, string $key): float
+    {
+        $value = $data[$key] ?? null;
+
+        return \is_int($value) || \is_float($value) ? (float) $value : throw self::invalid($key, 'a number');
+    }
+
     /** @param array<mixed> $data */
     public static function nullableInt(array $data, string $key): ?int
     {
