@@ -14,7 +14,7 @@ final class WebhookDeliveryResponse
         public readonly string $id,
         /** The `webhook-id` header: the same for every attempt. */
         public readonly string $eventId,
-        /** The payload type, such as `email.delivered.v1`. */
+        /** The payload type, such as `email.delivered.v1` or `inbound.received.v1`. */
         public readonly string $type,
         public readonly ?string $emailId,
         public readonly ?string $to,
@@ -22,6 +22,10 @@ final class WebhookDeliveryResponse
         public readonly int $attempts,
         public readonly ?\DateTimeImmutable $lastAttemptAt,
         public readonly ?int $lastStatusCode,
+        /**
+         * Why the last attempt failed: `timeout`, `connection_failed`, `redirect_not_followed`, `payload_too_large`, or
+         * `content_expired` for an inbound message whose content went before it was sent.
+         */
         public readonly ?string $lastError,
         public readonly ?int $lastDurationMs,
         /** The start of the last response body, at most 256 characters. */

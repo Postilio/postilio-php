@@ -174,7 +174,8 @@ Models are immutable: readonly properties, a public constructor (handy in your o
 
 These need a key with the matching scope (`domains:manage`, `suppressions:manage`, `webhooks:manage`, `usage:read`), and
 a live key for all but reading domains: `listDomains()` and `getDomain()` need only `domains:read` (which `domains:manage`
-includes) and also work with a test key, for code that only shows a sender domain's status.
+includes) and also work with a test key, for code that only shows a sender domain's status. Listing suppressions and
+reading webhook endpoints and deliveries need only `suppressions:read` and `webhooks:read`.
 
 ```php
 $domain = $postilio->createDomain(new CreateDomainRequest('mail.example.com'));
@@ -224,6 +225,10 @@ $event = WebhookEvent::parse($body);
 // order by $event->data->occurredAt, and queue the work so you answer within 10 seconds.
 http_response_code(204);
 ```
+
+An `inbound.received.v1` event carries a received message in `$event->inbound` (and `$event->data` is empty). Its
+content is untrusted: trust `$event->inbound->from` only when `$event->inbound->auth->dmarc?->result` is `pass`, and
+sanitize `html` before you show it.
 
 ## Testing your code
 

@@ -33,6 +33,7 @@ use Postilio\Model\CreateWebhookEndpointRequest;
 use Postilio\Model\DomainList;
 use Postilio\Model\DomainResponse;
 use Postilio\Model\EmailDetails;
+use Postilio\Model\EmailProblems;
 use Postilio\Model\ErrorResponse;
 use Postilio\Model\HttpValidationProblemDetails;
 use Postilio\Model\RemoveSuppressionRequest;
@@ -155,6 +156,19 @@ final class PostilioClient
         return $this->call('POST', '/v1/emails/test', $request->toArray(), read: TestEmailResponse::fromArray(...));
     }
 
+    /**
+     * Counts the messages of the last 24 hours or 7 days that are deferred, bounced, complained or expired now, per
+     * status and reason, with the count per sender domain and the ids of up to 5 of the newest. Never lists a
+     * recipient. Needs `emails:read`.
+     *
+     * @param string|null $period `24h` (the default) or `7d`.
+     * @param string|null $domain Only the messages from this sender domain.
+     */
+    public function getEmailProblems(?string $period = null, ?string $domain = null): EmailProblems
+    {
+        return $this->call('GET', '/v1/emails/problems' . self::query(['period' => $period, 'domain' => $domain]), read: EmailProblems::fromArray(...));
+    }
+
     /** Gets a message and its timeline of events. Needs `emails:read`; a key finds only messages of its own mode. */
     public function getEmail(string $id): EmailDetails
     {
@@ -207,15 +221,21 @@ final class PostilioClient
     }
 
     /**
-     * Lists suppressed addresses, newest first. Needs `suppressions:manage`.
+     * Lists suppressed addresses, newest first. Needs `suppressions:read` or `suppressions:manage`.
      *
      * @param string|null $q      Part of an address.
      * @param string|null $before The `next` of the previous page.
-     * @param int|null    $limit  1 to 100; 50 by default.
+     * @param int|null    $limit   1 to 100; 50 by default.
+     * @param string|null $address One whole address, in any case: to see whether it is suppressed.
      */
-    public function listSuppressions(?string $q = null, SuppressionReason|string|null $reason = null, ?string $before = null, ?int $limit = null): SuppressionList
-    {
-        $query = self::query(['q' => $q, 'reason' => $reason, 'before' => $before, 'limit' => $limit]);
+    public function listSuppressions(
+        ?string $q = null,
+        SuppressionReason|string|null $reason = null,
+        ?string $before = null,
+        ?int $limit = null,
+        ?string $address = null,
+    ): SuppressionList {
+        $query = self::query(['q' => $q, 'reason' => $reason, 'before' => $before, 'limit' => $limit, 'address' => $address]);
 
         return $this->call('GET', '/v1/suppressions' . $query, read: SuppressionList::fromArray(...));
     }
@@ -232,7 +252,7 @@ final class PostilioClient
         $this->call('DELETE', '/v1/suppressions/' . self::segment($id), $request?->toArray());
     }
 
-    /** Lists the project's webhook endpoints. Needs `webhooks:manage`. */
+    /** Lists the project's webhook endpoints. Needs `webhooks:read` or `webhooks:manage`. */
     public function listWebhookEndpoints(): WebhookEndpointList
     {
         return $this->call('GET', '/v1/webhooks', read: WebhookEndpointList::fromArray(...));
@@ -244,7 +264,7 @@ final class PostilioClient
         return $this->call('POST', '/v1/webhooks', $request->toArray(), read: CreatedWebhookEndpoint::fromArray(...));
     }
 
-    /** Gets a webhook endpoint. Needs `webhooks:manage`. */
+    /** Gets a webhook endpoint. Needs `webhooks:read` or `webhooks:manage`. */
     public function getWebhookEndpoint(string $id): WebhookEndpointResponse
     {
         return $this->call('GET', '/v1/webhooks/' . self::segment($id), read: WebhookEndpointResponse::fromArray(...));
@@ -275,7 +295,7 @@ final class PostilioClient
     }
 
     /**
-     * Lists an endpoint's deliveries, newest first. Needs `webhooks:manage`.
+     * Lists an endpoint's deliveries, newest first. Needs `webhooks:read` or `webhooks:manage`.
      *
      * @param string|null $before The `next` of the previous page.
      * @param int|null    $limit  1 to 100; 50 by default.

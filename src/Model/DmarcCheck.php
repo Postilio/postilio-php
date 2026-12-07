@@ -22,6 +22,10 @@ final class DmarcCheck
         public readonly array $records,
         /** Why it is invalid, or advice on a valid one, such as `no_reports`. */
         public readonly array $issues,
+        /** The policy receivers apply to failing mail: `none`, `quarantine` or `reject`, after `t=y` lowered it one step; null while missing or invalid. */
+        public readonly ?string $policy = null,
+        /** True when the record has `t=y`: the owner is testing the policy, so receivers apply one step less. */
+        public readonly bool $testing = false,
     ) {}
 
     /**
@@ -38,6 +42,8 @@ final class DmarcCheck
             Json::nullableString($data, 'policyDomain'),
             Json::strings($data, 'records'),
             Json::strings($data, 'issues'),
+            Json::nullableString($data, 'policy'),
+            isset($data['testing']) && Json::bool($data, 'testing'),
         );
     }
 }

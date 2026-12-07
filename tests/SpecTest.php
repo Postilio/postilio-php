@@ -24,6 +24,14 @@ final class SpecTest extends TestCase
     private const ERROR_SCHEMAS = ['ErrorResponse', 'HttpValidationProblemDetails'];
     private const EXTENSIONS = ['HttpValidationProblemDetails.traceId'];
 
+    // The inbound API is in an invite-only preview and may still change; the client follows once it opens (POS-351).
+    private const DEFERRED_PATH_PREFIX = '/v1/inbound';
+    private const DEFERRED_ERROR_PREFIX = 'inbound_';
+    private const DEFERRED_SCHEMAS = [
+        'CreateInboundDomainRequest', 'CreateInboundRouteRequest', 'InboundDomainList', 'InboundDomainResponse', 'InboundMessageDetail',
+        'InboundMessageList', 'InboundMessageResponse', 'InboundRouteList', 'InboundRouteResponse', 'JsonElement', 'UpdateInboundRouteRequest',
+    ];
+
     #[Test]
     public function copyMatchesItsFingerprint(): void
     {
@@ -54,15 +62,19 @@ final class SpecTest extends TestCase
         }
         $table = explode('## The sandbox', explode('## Error codes', self::read($errors), 2)[1] ?? '', 2)[0];
         preg_match_all('/^\| `\d{3}` \| `([a-z_]+)` \|/m', $table, $matches);
+        $documented = array_filter($matches[1], static fn(string $code): bool => !str_starts_with($code, self::DEFERRED_ERROR_PREFIX));
 
-        self::assertEqualsCanonicalizing($matches[1], array_map(static fn(ErrorCode $c): string => $c->value, ErrorCode::cases()));
+        self::assertEqualsCanonicalizing(array_values($documented), array_map(static fn(ErrorCode $c): string => $c->value, ErrorCode::cases()));
     }
 
     #[Test]
     public function clientHasOneMethodPerOperation(): void
     {
         $operations = [];
-        foreach (self::paths() as $path) {
+        foreach (self::paths() as $route => $path) {
+            if (str_starts_with($route, self::DEFERRED_PATH_PREFIX)) {
+                continue;
+            }
             foreach ($path as $operation) {
                 $operations[] = lcfirst(self::string($operation, 'operationId'));
             }
@@ -83,6 +95,9 @@ final class SpecTest extends TestCase
     public static function schemaNames(): iterable
     {
         foreach (array_keys(self::schemas()) as $name) {
+            if (\in_array($name, self::DEFERRED_SCHEMAS, true)) {
+                continue;
+            }
             yield $name => [$name];
         }
     }
