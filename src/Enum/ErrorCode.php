@@ -25,6 +25,9 @@ enum ErrorCode: string
     /** 403: the key's project is paused or suspended; your other projects keep sending. */
     case ProjectSuspended = 'project_suspended';
 
+    /** 403: inbound mail is not available to your organization. */
+    case InboundNotInPlan = 'inbound_not_in_plan';
+
     /** 409: the `Idempotency-Key` was used for another request in the last 24 hours. */
     case IdempotencyKeyReusedWithDifferentRequest = 'idempotency_key_reused_with_different_request';
 
@@ -33,6 +36,33 @@ enum ErrorCode: string
 
     /** 409: the address is on the suppression list already. */
     case AddressAlreadySuppressed = 'address_already_suppressed';
+
+    /** 409: the project has this receiving domain already. */
+    case InboundDomainExists = 'inbound_domain_exists';
+
+    /** 409: another project holds this receiving domain. */
+    case InboundDomainTaken = 'inbound_domain_taken';
+
+    /** 409: the name has MX records of another party; the message names them. Confirm to go ahead. */
+    case InboundDomainHasMx = 'inbound_domain_has_mx';
+
+    /** 409: your organization or project has the receiving domains it may have. */
+    case InboundDomainLimitReached = 'inbound_domain_limit_reached';
+
+    /** 409: the domain has a route for this pattern already. */
+    case InboundRouteExists = 'inbound_route_exists';
+
+    /** 409: the project has 100 inbound routes. */
+    case InboundRouteLimitReached = 'inbound_route_limit_reached';
+
+    /** 409: the received message's route stores mail, has no endpoint any more, or was deleted. */
+    case InboundRouteHasNoEndpoint = 'inbound_route_has_no_endpoint';
+
+    /** 409: the received message is still being processed. */
+    case InboundStillProcessing = 'inbound_still_processing';
+
+    /** 410: the received message's content went; never retry it. */
+    case InboundContentDeleted = 'inbound_content_deleted';
 
     /** 413: the message is over 10 MB, see Message size. */
     case MessageTooLarge = 'message_too_large';
@@ -90,6 +120,18 @@ enum ErrorCode: string
 
     /** 422: a test email to an address that is neither confirmed for test emails nor a member's, see Test emails. */
     case TestRecipientNotConfirmed = 'test_recipient_not_confirmed';
+
+    /** 422: the receiving domain is a name of Postilio's own. */
+    case InboundDomainReserved = 'inbound_domain_reserved';
+
+    /** 422: the route's domain is not a receiving domain of the project. */
+    case InboundDomainNotFound = 'inbound_domain_not_found';
+
+    /** 422: the route's endpoint is not a webhook endpoint of the project. */
+    case WebhookEndpointNotFound = 'webhook_endpoint_not_found';
+
+    /** 422: the endpoint is a test endpoint and the route a live one, or the other way round. */
+    case WebhookEndpointModeMismatch = 'webhook_endpoint_mode_mismatch';
 
     /** 429: in the sandbox: the day's recipients are used up. */
     case SandboxDailyLimitReached = 'sandbox_daily_limit_reached';

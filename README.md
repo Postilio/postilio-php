@@ -1,18 +1,21 @@
 # Postilio for PHP
 
 The official PHP client for the [Postilio](https://postilio.eu) API: European transactional email. Send email, read
-messages and their events, manage domains, suppressions and webhooks, read your usage, and verify webhook signatures.
+messages and their events, manage domains, suppressions and webhooks, receive inbound mail, read your usage, and verify
+webhook signatures.
 
 PHP 8.2 or later. It depends on nothing but the PSR HTTP interfaces: bring the PSR-18 client your framework already
 has, or let it send with curl. No Guzzle, no global state.
 
-> Not published on Packagist yet; the API is in alpha. See [CHANGELOG.md](CHANGELOG.md).
+> The API and this client are in alpha. See [CHANGELOG.md](CHANGELOG.md).
 
 ## Install
 
 ```sh
-composer require postilio/postilio-php
+composer require postilio/postilio-php:^0.2@alpha
 ```
+
+The `@alpha` is needed while there are only alpha versions: Composer installs stable ones by default.
 
 ## Quickstart
 
@@ -116,6 +119,7 @@ An error answer throws a `Postilio\Exception\PostilioException`, or a subclass p
 | 403 | `PermissionException` |
 | 404 | `NotFoundException` |
 | 409 | `ConflictException` |
+| 410 | `PostilioException`: the content of a received message went (`inbound_content_deleted`) |
 | 413 | `PayloadTooLargeException` |
 | 422 | `UnprocessableException` |
 | 429 | `RateLimitException`, with `retryAfter`; `PlanLimitException` for the plan's month, day or minute |
@@ -229,6 +233,44 @@ http_response_code(204);
 An `inbound.received.v1` event carries a received message in `$event->inbound` (and `$event->data` is empty). Its
 content is untrusted: trust `$event->inbound->from` only when `$event->inbound->auth->dmarc?->result` is `pass`, and
 sanitize `html` before you show it.
+
+## Inbound mail
+
+Postilio can receive mail for you, in an invite-only preview: until your organization takes part, these calls throw a
+`PermissionException` (`inbound_not_in_plan`). Reading needs the `inbound:read` scope, changing `inbound:manage`. Add a
+receiving domain, publish its records, and route its addresses to a webhook endpoint:
+
+```php
+$domain = $postilio->addReceivingDomain(new CreateInboundDomainRequest('inbound.example.com'));
+foreach ($domain->records as $record) {
+    echo "{$record->type} {$record->name} → {$record->value}\n";
+}
+$postilio->createInboundRoute(new CreateInboundRouteRequest(
+    $domain->id,
+    InboundRouteMatch::Exact,
+    InboundRouteAction::Webhook,
+    'support',                 // support@inbound.example.com
+    endpointId: $endpointId,
+));
+```
+
+The event has the attachments' metadata; download the content while it is kept (24 hours after delivery, 4 days at most):
+
+```php
+foreach ($event->inbound->attachments as $attachment) {
+    try {
+        $bytes = $postilio->getInboundAttachment($event->inbound->inboundId, $attachment->index);
+    } catch (PostilioException $e) {
+        if ($e->error() !== ErrorCode::InboundContentDeleted) {
+            throw $e;
+        }
+        // gone: never retry it
+    }
+}
+```
+
+`getInboundRaw()` downloads the message as it arrived, `listInboundMessages()` and `getInboundMessage()` read what was
+received, and `redeliverInboundMessage()` sends the event once more. Nothing is scanned for viruses.
 
 ## Testing your code
 

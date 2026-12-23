@@ -6,11 +6,26 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.2.0-alpha.1] - 2026-12-23
+
 Against the `/v1` document with OpenAPI fingerprint
-`04b0ad201985ddb90bfc723ef3c58ca9c6c30d48518668fbd4d3defc0f0532b0`. Its inbound API (`/v1/inbound/...`, an
-invite-only preview) and its error codes are not in the client yet; `SpecTest` leaves them out until they are.
+`04b0ad201985ddb90bfc723ef3c58ca9c6c30d48518668fbd4d3defc0f0532b0`; every operation in it has a method.
 
 ### Added
+
+- The inbound API (`/v1/inbound`, an invite-only preview; scopes `inbound:read` and `inbound:manage`):
+  - receiving domains: `listReceivingDomains()`, `addReceivingDomain()`, `getReceivingDomain()`,
+    `removeReceivingDomain()`, `checkReceivingDomain()`;
+  - routes: `listInboundRoutes()`, `createInboundRoute()`, `getInboundRoute()`, `updateInboundRoute()`,
+    `deleteInboundRoute()`;
+  - received messages: `listInboundMessages()`, `getInboundMessage()` (its `$content` is the event's
+    `InboundReceivedData`), `getInboundAttachment()` and `getInboundRaw()` (the bytes, as a string),
+    `redeliverInboundMessage()`, `deleteInboundContent()`.
+- Enums for its values: `InboundDomainStatus`, `InboundRouteMatch`, `InboundRouteAction`, `InboundSpamAction`,
+  `InboundMessageStatus`.
+- `ErrorCode` cases for its 14 error codes: `InboundNotInPlan` (403), `InboundContentDeleted` (410), the `Inbound…`
+  codes of a 409 or 422, `WebhookEndpointNotFound` and `WebhookEndpointModeMismatch` (422).
+- An example that reads received messages: [examples/inbound.php](examples/inbound.php).
 
 - `WebhookEvent::$inbound`: the received message of an `inbound.received.v1` event (`InboundReceivedData`, with its
   envelope, addresses, headers, attachment metadata, SPF/DKIM/DMARC/ARC results and spam score).
@@ -30,6 +45,7 @@ invite-only preview) and its error codes are not in the client yet; `SpecTest` l
 
 ### Fixed
 
+- The install command asks for an alpha version; without it Composer found nothing to install.
 - `WebhookEvent::parse()` threw on an `inbound.received.v1` event ("The field to is not a string or null").
 
 ## [0.1.0-alpha.1] - 2026-10-15
