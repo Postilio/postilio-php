@@ -55,6 +55,8 @@ final class InboundTest extends TestCase
         yield 'listReceivingDomains' => [static fn(PostilioClient $c) => $c->listReceivingDomains(), 'GET /v1/inbound/domains', '', 200, "{\"data\":[{$domain}]}", InboundDomainList::class];
         yield 'addReceivingDomain' => [static fn(PostilioClient $c) => $c->addReceivingDomain(new CreateInboundDomainRequest('inbound.example.com', confirmExistingMx: true)),
             'POST /v1/inbound/domains', '{"name":"inbound.example.com","confirmExistingMx":true}', 201, $domain, InboundDomainResponse::class];
+        yield 'addReceivingDomain, an existing MX not confirmed' => [static fn(PostilioClient $c) => $c->addReceivingDomain(new CreateInboundDomainRequest('inbound.example.com')),
+            'POST /v1/inbound/domains', '{"name":"inbound.example.com","confirmExistingMx":false}', 201, $domain, InboundDomainResponse::class];
         yield 'getReceivingDomain' => [static fn(PostilioClient $c) => $c->getReceivingDomain($id), "GET /v1/inbound/domains/{$id}", '', 200, $domain, InboundDomainResponse::class];
         yield 'removeReceivingDomain' => [static fn(PostilioClient $c) => $c->removeReceivingDomain($id), "DELETE /v1/inbound/domains/{$id}", '', 204, '', null];
         yield 'checkReceivingDomain' => [static fn(PostilioClient $c) => $c->checkReceivingDomain($id), "POST /v1/inbound/domains/{$id}/check", '', 200, $domain, InboundDomainResponse::class];
@@ -160,6 +162,12 @@ final class InboundTest extends TestCase
         self::assertNull($message->spamScore);
         self::assertNull($message->attachmentCount);
         self::assertSame('a_later_status', $message->status);
+    }
+
+    #[Test]
+    public function inboundMessageWithAWholeScoreReadsItAsAFloat(): void
+    {
+        self::assertSame(2.0, InboundMessageResponse::fromArray(['spamScore' => 2] + self::message())->spamScore);
     }
 
     #[Test]
