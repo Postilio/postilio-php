@@ -15,7 +15,7 @@ It validates `composer.json`, installs, and runs everything a pull request must 
 | Command | What |
 |---|---|
 | `composer cs` | code style ([PER Coding Style](https://www.php-fig.org/per/coding-style/), php-cs-fixer); `composer cs:fix` fixes it |
-| `composer stan` | PHPStan at the highest level, over `src`, `tests` and `examples`, for PHP 8.2 to 8.5 |
+| `composer stan` | PHPStan at the highest level, over `src`, `tests` and `examples`, for PHP 8.2 to 8.6 |
 | `composer test` | PHPUnit: unit tests with a fake PSR-18 client, the curl transport against a local `php -S`, the models against the payloads in the docs, the spec tests |
 
 It then runs the examples (they skip the API without a key) and checks the package as composer downloads it (a

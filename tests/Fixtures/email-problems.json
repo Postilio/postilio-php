@@ -1,0 +1,15 @@
+{
+  "period": "7d",
+  "from": "2026-10-16T00:00:00+00:00",
+  "to": "2026-10-22T14:05:09+00:00",
+  "domain": null,
+  "data": [
+    {
+      "status": "bounced",
+      "reason": "recipient_rejected",
+      "messages": 12,
+      "byDomain": [{ "domain": "mail.example.com", "messages": 12 }],
+      "examples": ["01929a3c-5e1f-7a4b-9c2d-3e4f5a6b7c8d"]
+    }
+  ]
+}

@@ -5,7 +5,7 @@ From nothing to a sent and tracked email in five steps. You need PHP 8.2 or late
 ## 1. Install
 
 ```sh
-composer require postilio/postilio-php
+composer require postilio/postilio-php:^0.2@alpha
 ```
 
 Without a PSR-18 client of your own, the SDK sends with curl, so check that `ext-curl` is enabled (`php -m | grep curl`).

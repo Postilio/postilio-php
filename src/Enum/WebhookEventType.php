@@ -38,4 +38,6 @@ enum WebhookEventType: string
 
     /** A scheduled message will not be sent. */
     case Canceled = 'canceled';
+    /** A message arrived for an inbound route: the `inbound.received.v1` event. */
+    case Inbound = 'inbound';
 }

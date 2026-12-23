@@ -1,0 +1,15 @@
+{
+  "id": "01a15270-3c4d-7e5f-8a6b-7c8d9e0f1a2b",
+  "name": "inbound.example.com",
+  "status": "pending",
+  "checkedAt": null,
+  "sendingDomain": null,
+  "records": [
+    { "type": "MX", "name": "inbound.example.com", "value": "10 mx1.postilio.eu", "status": "missing" }
+  ],
+  "mxFound": ["10 mx.example.net"],
+  "warnings": ["mx_shared_priority"],
+  "createdAt": "2026-10-21T13:00:00+00:00",
+  "failingSince": null,
+  "suspendedSince": null
+}

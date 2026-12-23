@@ -32,6 +32,7 @@ use Postilio\Model\CreateWebhookEndpointRequest;
 use Postilio\Model\DomainList;
 use Postilio\Model\DomainResponse;
 use Postilio\Model\EmailDetails;
+use Postilio\Model\EmailProblems;
 use Postilio\Model\RemoveSuppressionRequest;
 use Postilio\Model\RotatedWebhookSecret;
 use Postilio\Model\SendEmailRequest;
@@ -141,6 +142,7 @@ final class PostilioClientTest extends TestCase
         yield 'sendTestEmail' => [static fn(PostilioClient $c) => $c->sendTestEmail(new TestEmailRequest('no-reply@mail.example.com', 'ada@example.org')),
             'POST', '/v1/emails/test', '{"from":"no-reply@mail.example.com","to":"ada@example.org"}', 202, Fixtures::text('test-email-response.json'), TestEmailResponse::class];
         yield 'getEmail' => [static fn(PostilioClient $c) => $c->getEmail($id), 'GET', "/v1/emails/{$id}", '', 200, Fixtures::text('email-bounced.json'), EmailDetails::class];
+        yield 'getEmailProblems' => [static fn(PostilioClient $c) => $c->getEmailProblems(), 'GET', '/v1/emails/problems', '', 200, Fixtures::text('email-problems.json'), EmailProblems::class];
         yield 'cancelEmail' => [static fn(PostilioClient $c) => $c->cancelEmail($id), 'DELETE', "/v1/emails/{$id}", '', 204, '', null];
         yield 'createDomain' => [static fn(PostilioClient $c) => $c->createDomain(new CreateDomainRequest('mail.example.com')),
             'POST', '/v1/domains', '{"name":"mail.example.com"}', 201, Fixtures::text('domain-created.json'), DomainResponse::class];
@@ -206,12 +208,23 @@ final class PostilioClientTest extends TestCase
     {
         $this->http->answer(200, '{"data":[],"next":null}');
 
-        $this->client()->listSuppressions('ada+test@example.com', SuppressionReason::HardBounce, self::ID, 20);
+        $this->client()->listSuppressions('ada+test@example.com', SuppressionReason::HardBounce, self::ID, 20, 'grace+hopper@example.com');
 
         self::assertSame(
-            'https://api.postilio.eu/v1/suppressions?q=ada%2Btest%40example.com&reason=hard_bounce&before=' . self::ID . '&limit=20',
+            'https://api.postilio.eu/v1/suppressions?q=ada%2Btest%40example.com&reason=hard_bounce&before=' . self::ID . '&limit=20'
+                . '&address=grace%2Bhopper%40example.com',
             (string) $this->http->last()->getUri(),
         );
+    }
+
+    #[Test]
+    public function getEmailProblemsPutsThePeriodAndTheDomainInTheQuery(): void
+    {
+        $this->http->answer(200, Fixtures::text('email-problems.json'));
+
+        $this->client()->getEmailProblems('7d', 'mail.example.com');
+
+        self::assertSame('https://api.postilio.eu/v1/emails/problems?period=7d&domain=mail.example.com', (string) $this->http->last()->getUri());
     }
 
     #[Test]

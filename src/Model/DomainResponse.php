@@ -11,7 +11,8 @@ use Postilio\Internal\Json;
 final class DomainResponse
 {
     /**
-     * @param list<DnsRecord> $records
+     * @param list<DnsRecord>      $records
+     * @param list<DnsRecord>|null $newRecords
      */
     public function __construct(
         public readonly string $id,
@@ -31,6 +32,10 @@ final class DomainResponse
         public readonly ?DmarcCheck $dmarc,
         /** The DKIM key record Postilio publishes for the domain; a pending domain whose own records are found waits for it. */
         public readonly ?PlatformKeyRecord $platformKey,
+        /** When the last check got no answer from DNS, so the status and the records are from the check at $checkedAt; null when it got its answers. */
+        public readonly ?\DateTimeImmutable $checkFailedAt = null,
+        /** Only while Postilio offers the domain the move to its new record names: records the move adds, which do not exist yet. Not needed to send. */
+        public readonly ?array $newRecords = null,
     ) {}
 
     /**
@@ -54,6 +59,8 @@ final class DomainResponse
             Json::int($data, 'sent30d'),
             ($v = Json::nullableObject($data, 'dmarc')) === null ? null : DmarcCheck::fromArray($v),
             ($v = Json::nullableObject($data, 'platformKey')) === null ? null : PlatformKeyRecord::fromArray($v),
+            Json::nullableDateTime($data, 'checkFailedAt'),
+            isset($data['newRecords']) ? Json::objects($data, 'newRecords', DnsRecord::fromArray(...)) : null,
         );
     }
 }

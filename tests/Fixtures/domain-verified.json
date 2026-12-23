@@ -3,6 +3,7 @@
   "name": "mail.example.com",
   "status": "verified",
   "checkedAt": "2026-10-04T18:20:09.884+00:00",
+  "checkFailedAt": null,
   "records": [
     { "type": "CNAME", "name": "pst202610._domainkey.mail.example.com", "value": "pst202610.ft6sub3lbo.dkim.postilio.eu", "status": "found" },
     { "type": "CNAME", "name": "bounce.mail.example.com", "value": "rp.postilio.eu", "status": "found" }
@@ -15,7 +16,9 @@
     "status": "monitoring",
     "policyDomain": "mail.example.com",
     "records": ["v=DMARC1; p=none"],
-    "issues": ["no_reports"]
+    "issues": ["no_reports"],
+    "policy": "none",
+    "testing": false
   },
   "platformKey": { "type": "TXT", "name": "pst202610.ft6sub3lbo.dkim.postilio.eu", "status": "published" }
 }

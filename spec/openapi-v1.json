@@ -53,7 +53,7 @@
           "Emails"
         ],
         "summary": "Send an email",
-        "description": "Needs the `emails:send` scope. Stores one message per recipient and answers 202 with their ids, in the order of `to`, `cc`, `bcc`. A recipient on the suppression list is accepted but not sent, and listed in `suppressed`. The sender's domain must be verified. A test key (`pk_test_`) never sends: its messages get simulated events. In the sandbox, live mail goes only to the organization's members and verified domains (422 `sandbox_recipient_not_allowed`), within a daily and a per-minute limit (429 with `Retry-After`). For four weeks after the sandbox a daily and a per-minute cap rise each week (429 `probation_daily_limit_reached`, `probation_rate_limit_reached`). An attachment with an executable extension (`.exe`, `.js` and the like) refuses the message (422 `attachment_type_not_allowed`). A project can have a daily and a per-minute limit of its own (429 `project_daily_limit_reached`, `project_rate_limit_reached`). The organization's plan limits the month, the day and the minute (429 `plan_monthly_limit_reached`, `plan_daily_limit_reached`, `plan_rate_limit_reached`). Only live recipients that aren't suppressed count. Apart from any plan, the platform limits each key and each project per minute and each project per day (429 `platform_rate_limit_reached`, `platform_daily_limit_reached`), far above every plan's limits. A message is at most 10 MB (413 `message_too_large`) and its size times its recipients at most 25 MB (413 `message_too_large_for_recipients`); a request body over 21 MB is not read (413 `payload_too_large`). While the platform's storage is low it takes no new messages (503 `service_degraded`, with `Retry-After`). `cc` and `bcc` take only exactly one `to` (422 `cc_bcc_require_single_to`); bcc recipients appear in no header. `headers` adds up to 10 of your own (`List-Unsubscribe`, `List-Unsubscribe-Post`, `In-Reply-To`, `References`, `X-`); any other, or one that breaks a rule, answers 400 under `errors.headers`. `sendAt` schedules the message: an ISO 8601 time with `Z` or an offset, at least a minute and at most 30 days ahead (422 `send_at_too_soon`, `send_at_too_far`; without an offset 400 under `errors.sendAt`). It waits with status `scheduled` and goes out at that time; the limits count then, not now. A project holds at most 10,000 scheduled messages of 256 MB together (409 `scheduled_limit_reached`, `scheduled_size_limit_reached`). Cancel one with `DELETE /v1/emails/{id}`.",
+        "description": "Needs the `emails:send` scope. Stores one message per recipient and answers 202 with their ids, in the order of `to`, `cc`, `bcc`. A recipient on the suppression list is accepted but not sent, and listed in `suppressed`. The sender's domain must be verified. A test key (`pk_test_`) never sends: its messages get simulated events. In the sandbox, live mail goes only to the organization's members and verified domains (422 `sandbox_recipient_not_allowed`), within a daily and a per-minute limit (429 with `Retry-After`). For four weeks after the sandbox a daily and a per-minute cap rise each week (429 `probation_daily_limit_reached`, `probation_rate_limit_reached`). An attachment with an executable extension (`.exe`, `.js` and the like) refuses the message (422 `attachment_type_not_allowed`). A project can have a daily and a per-minute limit of its own (429 `project_daily_limit_reached`, `project_rate_limit_reached`). The organization's plan limits the month, the day and the minute (429 `plan_monthly_limit_reached`, `plan_daily_limit_reached`, `plan_rate_limit_reached`). Only live recipients that aren't suppressed count. Apart from any plan, the platform limits each key and each project per minute and each project per day (429 `platform_rate_limit_reached`, `platform_daily_limit_reached`), far above every plan's limits. A project's test keys have windows of their own, apart from live mail: 3,000 recipients a minute and 100,000 a UTC day, suppressed ones included, with the same two codes and `Retry-After`. A message is at most 10 MB (413 `message_too_large`) and its size times its recipients at most 25 MB (413 `message_too_large_for_recipients`); a request body over 21 MB is not read (413 `payload_too_large`). While the platform's storage is low it takes no new messages (503 `service_degraded`, with `Retry-After`). `cc` and `bcc` take only exactly one `to` (422 `cc_bcc_require_single_to`); bcc recipients appear in no header. `headers` adds up to 10 of your own (`List-Unsubscribe`, `List-Unsubscribe-Post`, `In-Reply-To`, `References`, `X-`); any other, or one that breaks a rule, answers 400 under `errors.headers`. `sendAt` schedules the message: an ISO 8601 time with `Z` or an offset, at least a minute and at most 30 days ahead (422 `send_at_too_soon`, `send_at_too_far`; without an offset 400 under `errors.sendAt`). It waits with status `scheduled` and goes out at that time; the limits count then, not now. A project holds at most 10,000 scheduled messages of 256 MB together (409 `scheduled_limit_reached`, `scheduled_size_limit_reached`). Cancel one with `DELETE /v1/emails/{id}`.",
         "operationId": "SendEmail",
         "parameters": [
           {
@@ -234,6 +234,56 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/emails/problems": {
+      "get": {
+        "tags": [
+          "Emails"
+        ],
+        "summary": "Summarize delivery problems",
+        "description": "Needs the `emails:read` scope. The messages of the last 24 hours (`24h`, the default) or 7 days (`7d`) that are deferred, bounced, complained or expired now, counted per status and `reason`, with the count per sender domain and the ids of up to 5 of the newest. It never lists a recipient: look one up with `GET /v1/emails/{id}`. `domain` counts only that sender domain. A test key counts only test messages and a live key only live ones.",
+        "operationId": "GetEmailProblems",
+        "parameters": [
+          {
+            "name": "period",
+            "in": "query",
+            "description": "`24h` (the default) or `7d`.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "domain",
+            "in": "query",
+            "description": "Only the messages from this sender domain.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmailProblems"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
                 }
               }
             }
@@ -511,7 +561,7 @@
           "Suppressions"
         ],
         "summary": "List suppressed addresses",
-        "description": "Needs the `suppressions:manage` scope. Newest first; pass `next` as `before` for the next page.",
+        "description": "Needs the `suppressions:read` or `suppressions:manage` scope. Newest first; pass `next` as `before` for the next page. `address` checks one address: the list then holds its entry, or nothing when it isn't suppressed.",
         "operationId": "ListSuppressions",
         "parameters": [
           {
@@ -546,6 +596,14 @@
             "schema": {
               "type": "integer",
               "format": "int32"
+            }
+          },
+          {
+            "name": "address",
+            "in": "query",
+            "description": "One whole address, in any case.",
+            "schema": {
+              "type": "string"
             }
           }
         ],
@@ -687,7 +745,7 @@
           "Webhooks"
         ],
         "summary": "List webhook endpoints",
-        "description": "Needs the `webhooks:manage` scope.",
+        "description": "Needs the `webhooks:read` or `webhooks:manage` scope.",
         "operationId": "ListWebhookEndpoints",
         "responses": {
           "200": {
@@ -759,7 +817,7 @@
           "Webhooks"
         ],
         "summary": "Get a webhook endpoint",
-        "description": "Needs the `webhooks:manage` scope.",
+        "description": "Needs the `webhooks:read` or `webhooks:manage` scope.",
         "operationId": "GetWebhookEndpoint",
         "parameters": [
           {
@@ -948,7 +1006,7 @@
           "Webhooks"
         ],
         "summary": "List an endpoint's deliveries",
-        "description": "Needs the `webhooks:manage` scope. Newest first; pass `next` as `before` for the next page.",
+        "description": "Needs the `webhooks:read` or `webhooks:manage` scope. Newest first; pass `next` as `before` for the next page.",
         "operationId": "ListWebhookDeliveries",
         "parameters": [
           {
@@ -1061,6 +1119,676 @@
           }
         }
       }
+    },
+    "/v1/inbound/domains": {
+      "get": {
+        "tags": [
+          "Inbound"
+        ],
+        "summary": "List receiving domains",
+        "description": "Needs the `inbound:read` or `inbound:manage` scope.",
+        "operationId": "ListReceivingDomains",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InboundDomainList"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Inbound"
+        ],
+        "summary": "Add a receiving domain",
+        "description": "Needs the `inbound:manage` scope. 409 `inbound_domain_has_mx` when the name has MX records of another party (send `confirmExistingMx`), `inbound_domain_exists`, `inbound_domain_taken` or `inbound_domain_limit_reached`; 422 `inbound_domain_reserved`.",
+        "operationId": "AddReceivingDomain",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateInboundDomainRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InboundDomainResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/inbound/domains/{id}": {
+      "get": {
+        "tags": [
+          "Inbound"
+        ],
+        "summary": "Get a receiving domain",
+        "description": "Needs the `inbound:read` or `inbound:manage` scope.",
+        "operationId": "GetReceivingDomain",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InboundDomainResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Inbound"
+        ],
+        "summary": "Remove a receiving domain",
+        "description": "Needs the `inbound:manage` scope. Mail to it is refused from then on.",
+        "operationId": "RemoveReceivingDomain",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "404": {
+            "description": "Not Found"
+          }
+        }
+      }
+    },
+    "/v1/inbound/domains/{id}/check": {
+      "post": {
+        "tags": [
+          "Inbound"
+        ],
+        "summary": "Check a receiving domain's DNS now",
+        "description": "Needs the `inbound:manage` scope. At most once a minute per domain: 429 `too_many_checks` with `Retry-After`; 503 `dns_unavailable`.",
+        "operationId": "CheckReceivingDomain",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InboundDomainResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/inbound/routes": {
+      "get": {
+        "tags": [
+          "Inbound"
+        ],
+        "summary": "List inbound routes",
+        "description": "Needs the `inbound:read` or `inbound:manage` scope.",
+        "operationId": "ListInboundRoutes",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InboundRouteList"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Inbound"
+        ],
+        "summary": "Add an inbound route",
+        "description": "Needs the `inbound:manage` scope. A webhook route turns the `inbound` event on at its endpoint. 409 `inbound_route_exists` or `inbound_route_limit_reached` (at most 100 per project); 422 `inbound_domain_not_found`, `webhook_endpoint_not_found` or `webhook_endpoint_mode_mismatch`.",
+        "operationId": "CreateInboundRoute",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateInboundRouteRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InboundRouteResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/inbound/routes/{id}": {
+      "get": {
+        "tags": [
+          "Inbound"
+        ],
+        "summary": "Get an inbound route",
+        "description": "Needs the `inbound:read` or `inbound:manage` scope.",
+        "operationId": "GetInboundRoute",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InboundRouteResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "Inbound"
+        ],
+        "summary": "Change an inbound route",
+        "description": "Needs the `inbound:manage` scope. Only the fields you send change. `paused: true` asks senders to try again later (450). 422 `webhook_endpoint_not_found` or `webhook_endpoint_mode_mismatch`.",
+        "operationId": "UpdateInboundRoute",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateInboundRouteRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InboundRouteResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Inbound"
+        ],
+        "summary": "Remove an inbound route",
+        "description": "Needs the `inbound:manage` scope. Its addresses are refused from then on.",
+        "operationId": "DeleteInboundRoute",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "404": {
+            "description": "Not Found"
+          }
+        }
+      }
+    },
+    "/v1/inbound/messages": {
+      "get": {
+        "tags": [
+          "Inbound"
+        ],
+        "summary": "List received messages",
+        "description": "Needs the `inbound:read` or `inbound:manage` scope. Newest first, metadata only; pass `next` as `before` for the next page. A key sees the messages of its mode.",
+        "operationId": "ListInboundMessages",
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "description": "received, delivering, delivered, failed, stored, filtered or expired.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "route",
+            "in": "query",
+            "description": "Only the messages of this route.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "before",
+            "in": "query",
+            "description": "The `next` of the previous page: the older page after it.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "1 to 100; 50 when left out.",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InboundMessageList"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/inbound/messages/{id}": {
+      "get": {
+        "tags": [
+          "Inbound"
+        ],
+        "summary": "Get a received message",
+        "description": "Needs the `inbound:read` or `inbound:manage` scope. With `content`, the data of its `inbound.received.v1` event, while the content is kept; then `contentDeleted`.",
+        "operationId": "GetInboundMessage",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InboundMessageDetail"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          }
+        }
+      }
+    },
+    "/v1/inbound/messages/{id}/attachments/{index}": {
+      "get": {
+        "tags": [
+          "Inbound"
+        ],
+        "summary": "Download an attachment",
+        "description": "Needs the `inbound:read` or `inbound:manage` scope. Always as a download, never sniffed. 410 `inbound_content_deleted` once the content went.",
+        "operationId": "GetInboundAttachment",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "index",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "byte"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "Gone",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/inbound/messages/{id}/raw": {
+      "get": {
+        "tags": [
+          "Inbound"
+        ],
+        "summary": "Download the raw message",
+        "description": "Needs the `inbound:read` or `inbound:manage` scope. The message as it arrived, `message/rfc822`. 410 `inbound_content_deleted` once the content went.",
+        "operationId": "GetInboundRaw",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "message/rfc822": {
+                "schema": {
+                  "type": "string",
+                  "format": "byte"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "Gone",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/inbound/messages/{id}/redeliver": {
+      "post": {
+        "tags": [
+          "Inbound"
+        ],
+        "summary": "Redeliver a received message",
+        "description": "Needs the `inbound:manage` scope. One more attempt now to the endpoint of its route, with the same id and body. 409 `delivery_still_pending`, `endpoint_paused`, `inbound_route_has_no_endpoint` or `inbound_still_processing`; 410 `inbound_content_deleted`.",
+        "operationId": "RedeliverInboundMessage",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Accepted"
+          },
+          "404": {
+            "description": "Not Found"
+          }
+        }
+      }
+    },
+    "/v1/inbound/messages/{id}/content": {
+      "delete": {
+        "tags": [
+          "Inbound"
+        ],
+        "summary": "Delete a received message's content",
+        "description": "Needs the `inbound:manage` scope. Now, instead of when it expires; the metadata stays. Also 204 when it went already.",
+        "operationId": "DeleteInboundContent",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "404": {
+            "description": "Not Found"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -1153,6 +1881,12 @@
           "complained": {
             "type": "integer",
             "format": "int64"
+          },
+          "received": {
+            "type": "integer",
+            "description": "Inbound mail the project received, which counts in the monthly volume like a sent message; null when its organization does not receive mail.",
+            "format": "int64",
+            "nullable": true
           }
         }
       },
@@ -1219,7 +1953,7 @@
         "properties": {
           "name": {
             "type": "string",
-            "description": "A host name of at least two labels, such as `mail.example.com`; not an IP address, not under postilio.eu.",
+            "description": "A host name of at least two labels, such as `mail.example.com`; not an IP address, not under postilio.eu or pstlmta.net.",
             "nullable": true
           }
         }
@@ -1237,6 +1971,89 @@
           "secret": {
             "type": "string",
             "description": "The signing secret (whsec_…). Shown once: it is stored encrypted and never returned again."
+          }
+        }
+      },
+      "CreateInboundDomainRequest": {
+        "required": [
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "A host name of at least two labels; a subdomain that receives no mail today is best.",
+            "nullable": true
+          },
+          "confirmExistingMx": {
+            "type": "boolean",
+            "description": "Go ahead although the name has MX records of another party: mail to it stops arriving there once its MX points at Postilio.",
+            "default": false
+          }
+        }
+      },
+      "CreateInboundRouteRequest": {
+        "required": [
+          "domainId",
+          "match",
+          "value",
+          "action"
+        ],
+        "type": "object",
+        "properties": {
+          "domainId": {
+            "type": "string",
+            "description": "A receiving domain of the project.",
+            "format": "uuid",
+            "nullable": true
+          },
+          "match": {
+            "type": "string",
+            "description": "exact, prefix or catch_all.",
+            "nullable": true
+          },
+          "value": {
+            "type": "string",
+            "description": "The local part (exact) or its start (prefix), at most 64 characters; empty for catch_all. Stored lower case.",
+            "nullable": true
+          },
+          "action": {
+            "type": "string",
+            "description": "webhook or store.",
+            "nullable": true
+          },
+          "endpointId": {
+            "type": "string",
+            "description": "For a webhook route: an endpoint of the project in the route's mode. The route turns its inbound event on.",
+            "format": "uuid",
+            "nullable": true
+          },
+          "spamAction": {
+            "type": "string",
+            "description": "filter_reject (the default) or deliver_all.",
+            "nullable": true
+          },
+          "senderAllow": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Addresses or @domain, at most 100; empty or left out takes everyone.",
+            "nullable": true
+          },
+          "requireDmarc": {
+            "type": "boolean",
+            "default": false
+          },
+          "mode": {
+            "type": "string",
+            "description": "live (the default) or test.",
+            "nullable": true
+          },
+          "description": {
+            "type": "string",
+            "description": "At most 200 characters.",
+            "nullable": true
           }
         }
       },
@@ -1270,7 +2087,7 @@
             "items": {
               "type": "string"
             },
-            "description": "One or more of: accepted, queued, delivered, deferred, bounced, expired, complained, suppressed, scheduled, canceled.",
+            "description": "One or more of: accepted, queued, delivered, deferred, bounced, expired, complained, suppressed, scheduled, canceled, and inbound (received inbound mail).",
             "nullable": true
           },
           "description": {
@@ -1290,17 +2107,19 @@
           "status",
           "policyDomain",
           "records",
-          "issues"
+          "issues",
+          "policy",
+          "testing"
         ],
         "type": "object",
         "properties": {
           "status": {
             "type": "string",
-            "description": "missing (no record), invalid (receivers ignore it), monitoring (p=none: reports only) or enforced\n    (p=quarantine or p=reject)."
+            "description": "missing (no record), invalid (receivers ignore it), monitoring (the policy that applies is none: reports only) or\n    enforced (quarantine or reject applies)."
           },
           "policyDomain": {
             "type": "string",
-            "description": "Where the record was found: the domain itself or, for a subdomain without its own, a parent\n    domain; null while missing.",
+            "description": "Where the record was found: the domain itself or, for a subdomain without its own, its Organizational Domain (or\n    public suffix domain) as receivers find it; null while missing.",
             "nullable": true
           },
           "records": {
@@ -1315,7 +2134,16 @@
             "items": {
               "type": "string"
             },
-            "description": "Why it is invalid: multiple_records, version (does not start with v=DMARC1), no_policy (no p= tag) or\n    syntax. Advice on a valid one: no_reports (p=none without rua=, so nobody sees the reports) or spf_strict (aspf=s: SPF\n    cannot align with the return path on bounce.&lt;domain&gt;, so DMARC rests on DKIM alone)."
+            "description": "Why it is invalid: multiple_records, version (does not start with v=DMARC1) or syntax. Advice on a record receivers\n    use: no_reports (the policy is none and there is no rua=, so nobody sees the reports), spf_strict (aspf=s: SPF cannot\n    align with the return path on bounce.&lt;domain&gt;, so DMARC rests on DKIM alone), obsolete_tag (pct=, rf= or ri=,\n    which receivers no longer read; t=y replaces pct=) or invalid_policy (p=, sp= or np= has a value receivers do not\n    accept; they act as if it were p=none because rua= is valid)."
+          },
+          "policy": {
+            "type": "string",
+            "description": "The policy receivers apply to failing mail: none, quarantine or reject, after t=y lowered it one step; null while\n    missing or invalid.",
+            "nullable": true
+          },
+          "testing": {
+            "type": "boolean",
+            "description": "True when the record has t=y: the owner is testing the policy, so receivers apply one step less."
           }
         }
       },
@@ -1340,8 +2168,35 @@
           "status": {
             "type": "string",
             "description": "found, missing, or unknown until the first check."
+          },
+          "newValue": {
+            "type": "string",
+            "description": "Only on a record that points at one of Postilio's older names: today's name for it. The old value keeps\n    working; pointing the record here instead moves it (Migrate your domain). Absent otherwise.",
+            "nullable": true
+          },
+          "newName": {
+            "type": "string",
+            "description": "Only next to newValue, when the record moves to a new name too (an older domain's dated DKIM selector to\n    pst1, bounce to pst-bounces): the name to create with newValue. The old record keeps working until the new one is found.",
+            "nullable": true
           }
         }
+      },
+      "DomainCount": {
+        "required": [
+          "domain",
+          "messages"
+        ],
+        "type": "object",
+        "properties": {
+          "domain": {
+            "type": "string"
+          },
+          "messages": {
+            "type": "integer",
+            "format": "int64"
+          }
+        },
+        "description": "Messages of one sender domain."
       },
       "DomainList": {
         "required": [
@@ -1364,6 +2219,7 @@
           "name",
           "status",
           "checkedAt",
+          "checkFailedAt",
           "records",
           "createdAt",
           "addedBy",
@@ -1383,10 +2239,16 @@
           },
           "status": {
             "type": "string",
-            "description": "pending, verified or failing."
+            "description": "pending, partially_verified, verified or failing. partially_verified: it sends as verified, but the DKIM record of its second\n            selector (pst1/pst2) is not found yet."
           },
           "checkedAt": {
             "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "checkFailedAt": {
+            "type": "string",
+            "description": "When the last check got no answer from DNS, so Status and the records are from the check at CheckedAt;\n            Postilio keeps checking. Null when the last check got its answers.",
             "format": "date-time",
             "nullable": true
           },
@@ -1441,6 +2303,14 @@
                 "$ref": "#/components/schemas/PlatformKeyRecord"
               }
             ]
+          },
+          "newRecords": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DnsRecord"
+            },
+            "description": "Only while Postilio offers this domain the move to its new record names (Migrate your domain): records\n    the move adds, which do not exist yet (the second DKIM selector, pst2). Not needed to send; absent otherwise.",
+            "nullable": true
           }
         }
       },
@@ -1590,6 +2460,86 @@
           }
         }
       },
+      "EmailProblemGroup": {
+        "required": [
+          "status",
+          "reason",
+          "messages",
+          "byDomain",
+          "examples"
+        ],
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "description": "`deferred`, `bounced`, `complained` or `expired`, now."
+          },
+          "reason": {
+            "type": "string",
+            "description": "The stable code of the event that set the status (see Delivery status in the docs); null when it has none, as a complaint.",
+            "nullable": true
+          },
+          "messages": {
+            "type": "integer",
+            "description": "How many messages have this status and reason.",
+            "format": "int64"
+          },
+          "byDomain": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DomainCount"
+            },
+            "description": "Per sender domain, most messages first."
+          },
+          "examples": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "The ids of up to 5 of the newest, to look up with `GET /v1/emails/{id}`."
+          }
+        },
+        "description": "The messages with one problem: their status and why, never an address."
+      },
+      "EmailProblems": {
+        "required": [
+          "period",
+          "from",
+          "to",
+          "domain",
+          "data"
+        ],
+        "type": "object",
+        "properties": {
+          "period": {
+            "type": "string",
+            "description": "`24h` or `7d`."
+          },
+          "from": {
+            "type": "string",
+            "description": "The start of the period: the first hour (24h) or day (7d) counted, UTC.",
+            "format": "date-time"
+          },
+          "to": {
+            "type": "string",
+            "description": "Now: the end of the period.",
+            "format": "date-time"
+          },
+          "domain": {
+            "type": "string",
+            "description": "The sender domain these are of; null for every domain.",
+            "nullable": true
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EmailProblemGroup"
+            },
+            "description": "Most messages first."
+          }
+        }
+      },
       "ErrorResponse": {
         "required": [
           "error"
@@ -1642,6 +2592,498 @@
           }
         }
       },
+      "InboundDomainList": {
+        "required": [
+          "data"
+        ],
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InboundDomainResponse"
+            }
+          }
+        }
+      },
+      "InboundDomainResponse": {
+        "required": [
+          "id",
+          "name",
+          "status",
+          "checkedAt",
+          "sendingDomain",
+          "records",
+          "mxFound",
+          "warnings",
+          "createdAt",
+          "failingSince",
+          "suspendedSince"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "description": "pending, active, failing or suspended."
+          },
+          "checkedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "sendingDomain": {
+            "type": "string",
+            "description": "The verified sending domain of the project that proves it; null for a domain proven with a TXT token.",
+            "nullable": true
+          },
+          "records": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DnsRecord"
+            },
+            "description": "What the customer adds at their DNS provider: the TXT token when it needs one, and the MX record."
+          },
+          "mxFound": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The MX records at the last check, as \"10 host\"."
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "mx_shared_priority, mx_lower_priority_elsewhere, null_mx, mx_is_cname, name_taken."
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "failingSince": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "suspendedSince": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          }
+        }
+      },
+      "InboundMessageDetail": {
+        "required": [
+          "content"
+        ],
+        "type": "object",
+        "properties": {
+          "content": {
+            "oneOf": [
+              {
+                "enum": [
+                  null
+                ],
+                "nullable": true
+              },
+              {
+                "$ref": "#/components/schemas/JsonElement"
+              }
+            ]
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "routeId": {
+            "type": "string",
+            "description": "The route it came in by; null once that route was deleted.",
+            "format": "uuid",
+            "nullable": true
+          },
+          "domainId": {
+            "type": "string",
+            "description": "The receiving domain it was addressed to.",
+            "format": "uuid"
+          },
+          "test": {
+            "type": "boolean"
+          },
+          "receivedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "status": {
+            "type": "string",
+            "description": "received, delivering, delivered, failed, stored, filtered or expired."
+          },
+          "filteredReason": {
+            "type": "string",
+            "description": "Why it was held back (filtered): sender_not_allowed, dmarc_failed or spam.",
+            "nullable": true
+          },
+          "expiredReason": {
+            "type": "string",
+            "description": "Why it expired: content_expired or lost_in_restore.",
+            "nullable": true
+          },
+          "mailFrom": {
+            "type": "string",
+            "description": "The envelope sender, lower case; empty for a bounce."
+          },
+          "recipients": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The envelope recipients on this receiving domain."
+          },
+          "from": {
+            "type": "string",
+            "description": "The address of the From header.",
+            "nullable": true
+          },
+          "subject": {
+            "type": "string",
+            "description": "Only when the project keeps subjects.",
+            "nullable": true
+          },
+          "messageId": {
+            "type": "string",
+            "description": "The Message-ID header.",
+            "nullable": true
+          },
+          "inReplyTo": {
+            "type": "string",
+            "description": "The In-Reply-To header.",
+            "nullable": true
+          },
+          "relatedEmailId": {
+            "type": "string",
+            "description": "The email this project sent that it replies to.",
+            "format": "uuid",
+            "nullable": true
+          },
+          "sizeBytes": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "attachmentCount": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "spamScore": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "spamVerdict": {
+            "type": "string",
+            "description": "clean, suspect, spam or unscored.",
+            "nullable": true
+          },
+          "dmarc": {
+            "type": "string",
+            "description": "The DMARC result of the From domain: pass, fail, none and so on.",
+            "nullable": true
+          },
+          "parseError": {
+            "type": "string",
+            "description": "Why it could not be read within the limits, as in the event.",
+            "nullable": true
+          },
+          "deliveredAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "contentExpiresAt": {
+            "type": "string",
+            "description": "When its content goes at the latest.",
+            "format": "date-time"
+          },
+          "contentDeleted": {
+            "type": "boolean",
+            "description": "Its content went: only this metadata is left."
+          }
+        },
+        "description": "A received message with its content while it is kept."
+      },
+      "InboundMessageList": {
+        "required": [
+          "data",
+          "next"
+        ],
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InboundMessageResponse"
+            }
+          },
+          "next": {
+            "type": "string",
+            "description": "Pass as before for the next, older page; null on the last.",
+            "format": "uuid",
+            "nullable": true
+          }
+        }
+      },
+      "InboundMessageResponse": {
+        "required": [
+          "id",
+          "routeId",
+          "domainId",
+          "test",
+          "receivedAt",
+          "status",
+          "filteredReason",
+          "expiredReason",
+          "mailFrom",
+          "recipients",
+          "from",
+          "subject",
+          "messageId",
+          "inReplyTo",
+          "relatedEmailId",
+          "sizeBytes",
+          "attachmentCount",
+          "spamScore",
+          "spamVerdict",
+          "dmarc",
+          "parseError",
+          "deliveredAt",
+          "contentExpiresAt",
+          "contentDeleted"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "routeId": {
+            "type": "string",
+            "description": "The route it came in by; null once that route was deleted.",
+            "format": "uuid",
+            "nullable": true
+          },
+          "domainId": {
+            "type": "string",
+            "description": "The receiving domain it was addressed to.",
+            "format": "uuid"
+          },
+          "test": {
+            "type": "boolean"
+          },
+          "receivedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "status": {
+            "type": "string",
+            "description": "received, delivering, delivered, failed, stored, filtered or expired."
+          },
+          "filteredReason": {
+            "type": "string",
+            "description": "Why it was held back (filtered): sender_not_allowed, dmarc_failed or spam.",
+            "nullable": true
+          },
+          "expiredReason": {
+            "type": "string",
+            "description": "Why it expired: content_expired or lost_in_restore.",
+            "nullable": true
+          },
+          "mailFrom": {
+            "type": "string",
+            "description": "The envelope sender, lower case; empty for a bounce."
+          },
+          "recipients": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The envelope recipients on this receiving domain."
+          },
+          "from": {
+            "type": "string",
+            "description": "The address of the From header.",
+            "nullable": true
+          },
+          "subject": {
+            "type": "string",
+            "description": "Only when the project keeps subjects.",
+            "nullable": true
+          },
+          "messageId": {
+            "type": "string",
+            "description": "The Message-ID header.",
+            "nullable": true
+          },
+          "inReplyTo": {
+            "type": "string",
+            "description": "The In-Reply-To header.",
+            "nullable": true
+          },
+          "relatedEmailId": {
+            "type": "string",
+            "description": "The email this project sent that it replies to.",
+            "format": "uuid",
+            "nullable": true
+          },
+          "sizeBytes": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "attachmentCount": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "spamScore": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "spamVerdict": {
+            "type": "string",
+            "description": "clean, suspect, spam or unscored.",
+            "nullable": true
+          },
+          "dmarc": {
+            "type": "string",
+            "description": "The DMARC result of the From domain: pass, fail, none and so on.",
+            "nullable": true
+          },
+          "parseError": {
+            "type": "string",
+            "description": "Why it could not be read within the limits, as in the event.",
+            "nullable": true
+          },
+          "deliveredAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "contentExpiresAt": {
+            "type": "string",
+            "description": "When its content goes at the latest.",
+            "format": "date-time"
+          },
+          "contentDeleted": {
+            "type": "boolean",
+            "description": "Its content went: only this metadata is left."
+          }
+        },
+        "description": "A received message without its content: what a list shows."
+      },
+      "InboundRouteList": {
+        "required": [
+          "data"
+        ],
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InboundRouteResponse"
+            }
+          }
+        }
+      },
+      "InboundRouteResponse": {
+        "required": [
+          "id",
+          "domainId",
+          "domain",
+          "mode",
+          "match",
+          "value",
+          "action",
+          "endpointId",
+          "spamAction",
+          "senderAllow",
+          "requireDmarc",
+          "paused",
+          "description",
+          "createdAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "domainId": {
+            "type": "string",
+            "description": "The receiving domain whose addresses it takes.",
+            "format": "uuid"
+          },
+          "domain": {
+            "type": "string"
+          },
+          "mode": {
+            "type": "string",
+            "description": "live or test: a test route delivers to a test endpoint."
+          },
+          "match": {
+            "type": "string",
+            "description": "exact, prefix or catch_all."
+          },
+          "value": {
+            "type": "string",
+            "description": "The local part (exact) or its start (prefix), lower case; empty for a catch-all."
+          },
+          "action": {
+            "type": "string",
+            "description": "webhook (to EndpointId) or store (for the API only)."
+          },
+          "endpointId": {
+            "type": "string",
+            "description": "The endpoint of a webhook route; null for a store route, or once the endpoint was deleted.",
+            "format": "uuid",
+            "nullable": true
+          },
+          "spamAction": {
+            "type": "string",
+            "description": "filter_reject (hold back what rspamd would reject) or deliver_all."
+          },
+          "senderAllow": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Only mail from these senders (addresses or @domain, on the From header) is taken; empty takes everyone."
+          },
+          "requireDmarc": {
+            "type": "boolean",
+            "description": "Only mail that passes DMARC is taken."
+          },
+          "paused": {
+            "type": "boolean",
+            "description": "A paused route asks senders to try again later (450)."
+          },
+          "description": {
+            "type": "string",
+            "nullable": true
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "JsonElement": { },
       "PlatformKeyRecord": {
         "required": [
           "type",
@@ -1700,7 +3142,7 @@
         "properties": {
           "from": {
             "type": "string",
-            "description": "An address on a verified domain of the key's project, optionally with a display name (without '@' or ',').",
+            "description": "An address on a verified domain of the key's project, optionally with a display name (without ',', '@' or a character that looks like '@', such as the fullwidth U+FF20).",
             "nullable": true
           },
           "to": {
@@ -1904,6 +3346,47 @@
           }
         }
       },
+      "UpdateInboundRouteRequest": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "description": "webhook or store; store clears the endpoint.",
+            "nullable": true
+          },
+          "endpointId": {
+            "type": "string",
+            "description": "The endpoint of a webhook route.",
+            "format": "uuid",
+            "nullable": true
+          },
+          "spamAction": {
+            "type": "string",
+            "nullable": true
+          },
+          "senderAllow": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "nullable": true
+          },
+          "requireDmarc": {
+            "type": "boolean",
+            "nullable": true
+          },
+          "paused": {
+            "type": "boolean",
+            "description": "true pauses the route, false resumes it.",
+            "nullable": true
+          },
+          "description": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "description": "Only the fields sent change; the domain, match, value and mode stay."
+      },
       "UpdateWebhookEndpointRequest": {
         "type": "object",
         "properties": {
@@ -1982,7 +3465,7 @@
           },
           "type": {
             "type": "string",
-            "description": "The payload type, e.g. email.delivered.v1."
+            "description": "The payload type, e.g. email.delivered.v1, or inbound.received.v1."
           },
           "emailId": {
             "type": "string",
@@ -2085,7 +3568,7 @@
             "items": {
               "type": "string"
             },
-            "description": "The message events it gets: accepted, queued, delivered, deferred, bounced, expired, complained, suppressed, scheduled, canceled."
+            "description": "The message events it gets: accepted, queued, delivered, deferred, bounced, expired, complained, suppressed, scheduled, canceled, and inbound (received inbound mail)."
           },
           "mode": {
             "type": "string",
@@ -2192,6 +3675,9 @@
     },
     {
       "name": "Webhooks"
+    },
+    {
+      "name": "Inbound"
     }
   ]
 }

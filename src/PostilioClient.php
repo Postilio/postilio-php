@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Postilio;
 
 use Http\Discovery\Psr17FactoryDiscovery;
+use Postilio\Enum\InboundMessageStatus;
 use Postilio\Enum\SuppressionReason;
 use Postilio\Enum\WebhookDeliveryStatus;
 use Postilio\Exception\AuthenticationException;
@@ -28,13 +29,22 @@ use Postilio\Internal\Transport;
 use Postilio\Model\ApiUsage;
 use Postilio\Model\CreateDomainRequest;
 use Postilio\Model\CreatedWebhookEndpoint;
+use Postilio\Model\CreateInboundDomainRequest;
+use Postilio\Model\CreateInboundRouteRequest;
 use Postilio\Model\CreateSuppressionRequest;
 use Postilio\Model\CreateWebhookEndpointRequest;
 use Postilio\Model\DomainList;
 use Postilio\Model\DomainResponse;
 use Postilio\Model\EmailDetails;
+use Postilio\Model\EmailProblems;
 use Postilio\Model\ErrorResponse;
 use Postilio\Model\HttpValidationProblemDetails;
+use Postilio\Model\InboundDomainList;
+use Postilio\Model\InboundDomainResponse;
+use Postilio\Model\InboundMessageDetail;
+use Postilio\Model\InboundMessageList;
+use Postilio\Model\InboundRouteList;
+use Postilio\Model\InboundRouteResponse;
 use Postilio\Model\RemoveSuppressionRequest;
 use Postilio\Model\RotatedWebhookSecret;
 use Postilio\Model\SendEmailRequest;
@@ -43,6 +53,7 @@ use Postilio\Model\SuppressionList;
 use Postilio\Model\SuppressionResponse;
 use Postilio\Model\TestEmailRequest;
 use Postilio\Model\TestEmailResponse;
+use Postilio\Model\UpdateInboundRouteRequest;
 use Postilio\Model\UpdateWebhookEndpointRequest;
 use Postilio\Model\WebhookDeliveryList;
 use Postilio\Model\WebhookDeliveryResponse;
@@ -59,7 +70,7 @@ use Psr\Http\Message\StreamFactoryInterface;
 final class PostilioClient
 {
     /** The version of this SDK, sent in the User-Agent. */
-    public const VERSION = '0.1.0-alpha.1';
+    public const VERSION = '0.2.0-alpha.1';
 
     private const RETRYABLE_STATUSES = [408, 429, 500, 502, 503, 504];
     private const PLAN_LIMITS = ['plan_monthly_limit_reached', 'plan_daily_limit_reached', 'plan_rate_limit_reached'];
@@ -155,6 +166,19 @@ final class PostilioClient
         return $this->call('POST', '/v1/emails/test', $request->toArray(), read: TestEmailResponse::fromArray(...));
     }
 
+    /**
+     * Counts the messages of the last 24 hours or 7 days that are deferred, bounced, complained or expired now, per
+     * status and reason, with the count per sender domain and the ids of up to 5 of the newest. Never lists a
+     * recipient. Needs `emails:read`.
+     *
+     * @param string|null $period `24h` (the default) or `7d`.
+     * @param string|null $domain Only the messages from this sender domain.
+     */
+    public function getEmailProblems(?string $period = null, ?string $domain = null): EmailProblems
+    {
+        return $this->call('GET', '/v1/emails/problems' . self::query(['period' => $period, 'domain' => $domain]), read: EmailProblems::fromArray(...));
+    }
+
     /** Gets a message and its timeline of events. Needs `emails:read`; a key finds only messages of its own mode. */
     public function getEmail(string $id): EmailDetails
     {
@@ -207,15 +231,21 @@ final class PostilioClient
     }
 
     /**
-     * Lists suppressed addresses, newest first. Needs `suppressions:manage`.
+     * Lists suppressed addresses, newest first. Needs `suppressions:read` or `suppressions:manage`.
      *
      * @param string|null $q      Part of an address.
      * @param string|null $before The `next` of the previous page.
-     * @param int|null    $limit  1 to 100; 50 by default.
+     * @param int|null    $limit   1 to 100; 50 by default.
+     * @param string|null $address One whole address, in any case: to see whether it is suppressed.
      */
-    public function listSuppressions(?string $q = null, SuppressionReason|string|null $reason = null, ?string $before = null, ?int $limit = null): SuppressionList
-    {
-        $query = self::query(['q' => $q, 'reason' => $reason, 'before' => $before, 'limit' => $limit]);
+    public function listSuppressions(
+        ?string $q = null,
+        SuppressionReason|string|null $reason = null,
+        ?string $before = null,
+        ?int $limit = null,
+        ?string $address = null,
+    ): SuppressionList {
+        $query = self::query(['q' => $q, 'reason' => $reason, 'before' => $before, 'limit' => $limit, 'address' => $address]);
 
         return $this->call('GET', '/v1/suppressions' . $query, read: SuppressionList::fromArray(...));
     }
@@ -232,7 +262,7 @@ final class PostilioClient
         $this->call('DELETE', '/v1/suppressions/' . self::segment($id), $request?->toArray());
     }
 
-    /** Lists the project's webhook endpoints. Needs `webhooks:manage`. */
+    /** Lists the project's webhook endpoints. Needs `webhooks:read` or `webhooks:manage`. */
     public function listWebhookEndpoints(): WebhookEndpointList
     {
         return $this->call('GET', '/v1/webhooks', read: WebhookEndpointList::fromArray(...));
@@ -244,7 +274,7 @@ final class PostilioClient
         return $this->call('POST', '/v1/webhooks', $request->toArray(), read: CreatedWebhookEndpoint::fromArray(...));
     }
 
-    /** Gets a webhook endpoint. Needs `webhooks:manage`. */
+    /** Gets a webhook endpoint. Needs `webhooks:read` or `webhooks:manage`. */
     public function getWebhookEndpoint(string $id): WebhookEndpointResponse
     {
         return $this->call('GET', '/v1/webhooks/' . self::segment($id), read: WebhookEndpointResponse::fromArray(...));
@@ -275,7 +305,7 @@ final class PostilioClient
     }
 
     /**
-     * Lists an endpoint's deliveries, newest first. Needs `webhooks:manage`.
+     * Lists an endpoint's deliveries, newest first. Needs `webhooks:read` or `webhooks:manage`.
      *
      * @param string|null $before The `next` of the previous page.
      * @param int|null    $limit  1 to 100; 50 by default.
@@ -291,6 +321,124 @@ final class PostilioClient
     public function retryWebhookDelivery(string $id, string $deliveryId): void
     {
         $this->call('POST', '/v1/webhooks/' . self::segment($id) . '/deliveries/' . self::segment($deliveryId) . '/retry');
+    }
+
+    /** Lists the project's receiving domains. Needs `inbound:read` or `inbound:manage`. */
+    public function listReceivingDomains(): InboundDomainList
+    {
+        return $this->call('GET', '/v1/inbound/domains', read: InboundDomainList::fromArray(...));
+    }
+
+    /**
+     * Adds a receiving domain; the answer lists the DNS records to create. Needs `inbound:manage`. A name with MX records of
+     * another party throws a ConflictException (`inbound_domain_has_mx`) unless the request confirms it.
+     */
+    public function addReceivingDomain(CreateInboundDomainRequest $request): InboundDomainResponse
+    {
+        return $this->call('POST', '/v1/inbound/domains', $request->toArray(), read: InboundDomainResponse::fromArray(...));
+    }
+
+    /** Gets a receiving domain. Needs `inbound:read` or `inbound:manage`. */
+    public function getReceivingDomain(string $id): InboundDomainResponse
+    {
+        return $this->call('GET', '/v1/inbound/domains/' . self::segment($id), read: InboundDomainResponse::fromArray(...));
+    }
+
+    /** Removes a receiving domain: mail to it is refused from then on. Needs `inbound:manage`. */
+    public function removeReceivingDomain(string $id): void
+    {
+        $this->call('DELETE', '/v1/inbound/domains/' . self::segment($id));
+    }
+
+    /** Checks a receiving domain's DNS now, once a minute at most. Needs `inbound:manage`. */
+    public function checkReceivingDomain(string $id): InboundDomainResponse
+    {
+        return $this->call('POST', '/v1/inbound/domains/' . self::segment($id) . '/check', read: InboundDomainResponse::fromArray(...));
+    }
+
+    /** Lists the project's inbound routes. Needs `inbound:read` or `inbound:manage`. */
+    public function listInboundRoutes(): InboundRouteList
+    {
+        return $this->call('GET', '/v1/inbound/routes', read: InboundRouteList::fromArray(...));
+    }
+
+    /** Adds an inbound route: which addresses of a receiving domain take mail, and where it goes. Needs `inbound:manage`. */
+    public function createInboundRoute(CreateInboundRouteRequest $request): InboundRouteResponse
+    {
+        return $this->call('POST', '/v1/inbound/routes', $request->toArray(), read: InboundRouteResponse::fromArray(...));
+    }
+
+    /** Gets an inbound route. Needs `inbound:read` or `inbound:manage`. */
+    public function getInboundRoute(string $id): InboundRouteResponse
+    {
+        return $this->call('GET', '/v1/inbound/routes/' . self::segment($id), read: InboundRouteResponse::fromArray(...));
+    }
+
+    /** Changes an inbound route; what the request leaves null stays as it is. Needs `inbound:manage`. */
+    public function updateInboundRoute(string $id, UpdateInboundRouteRequest $request): InboundRouteResponse
+    {
+        return $this->call('PATCH', '/v1/inbound/routes/' . self::segment($id), $request->toArray(), read: InboundRouteResponse::fromArray(...));
+    }
+
+    /** Removes an inbound route: its addresses are refused from then on. Needs `inbound:manage`. */
+    public function deleteInboundRoute(string $id): void
+    {
+        $this->call('DELETE', '/v1/inbound/routes/' . self::segment($id));
+    }
+
+    /**
+     * Lists received messages, newest first, without their content. Needs `inbound:read` or `inbound:manage`. A key sees
+     * the messages of its own mode.
+     *
+     * @param string|null $route  Only the messages of this route.
+     * @param string|null $before The `next` of the previous page.
+     * @param int|null    $limit  1 to 100; 50 by default.
+     */
+    public function listInboundMessages(InboundMessageStatus|string|null $status = null, ?string $route = null, ?string $before = null, ?int $limit = null): InboundMessageList
+    {
+        $query = self::query(['status' => $status, 'route' => $route, 'before' => $before, 'limit' => $limit]);
+
+        return $this->call('GET', '/v1/inbound/messages' . $query, read: InboundMessageList::fromArray(...));
+    }
+
+    /** Gets a received message, with the data of its event while the content is kept. Needs `inbound:read` or `inbound:manage`. */
+    public function getInboundMessage(string $id): InboundMessageDetail
+    {
+        return $this->call('GET', '/v1/inbound/messages/' . self::segment($id), read: InboundMessageDetail::fromArray(...));
+    }
+
+    /**
+     * Downloads an attachment into memory and returns its bytes. Needs `inbound:read` or `inbound:manage`. Nothing is
+     * scanned for viruses. Once the content went it throws a PostilioException with status 410
+     * (`inbound_content_deleted`): never retry that.
+     *
+     * @param int $index The attachment's `index` in the event.
+     */
+    public function getInboundAttachment(string $id, int $index): string
+    {
+        return $this->send('GET', '/v1/inbound/messages/' . self::segment($id) . '/attachments/' . $index, accept: '*/*')->body;
+    }
+
+    /**
+     * Downloads a message as it arrived (`message/rfc822`) into memory and returns its bytes. Needs `inbound:read` or
+     * `inbound:manage`. Once the content went it throws a PostilioException with status 410
+     * (`inbound_content_deleted`): never retry that.
+     */
+    public function getInboundRaw(string $id): string
+    {
+        return $this->send('GET', '/v1/inbound/messages/' . self::segment($id) . '/raw', accept: '*/*')->body;
+    }
+
+    /** Sends a received message's event once more, now, to the endpoint its route has today, with the same id and body. Needs `inbound:manage`. */
+    public function redeliverInboundMessage(string $id): void
+    {
+        $this->call('POST', '/v1/inbound/messages/' . self::segment($id) . '/redeliver');
+    }
+
+    /** Deletes a received message's content now instead of when it expires; the metadata stays. Needs `inbound:manage`. */
+    public function deleteInboundContent(string $id): void
+    {
+        $this->call('DELETE', '/v1/inbound/messages/' . self::segment($id) . '/content');
     }
 
     /**
@@ -311,7 +459,7 @@ final class PostilioClient
     }
 
     /**
-     * Sends a call, retrying it when that is allowed and the answer says it may help, and reads the answer.
+     * Sends a call and reads its answer.
      *
      * @template T
      *
@@ -324,9 +472,23 @@ final class PostilioClient
      */
     private function call(string $method, string $path, ?array $body = null, ?callable $read = null, ?string $idempotencyKey = null): mixed
     {
+        $response = $this->send($method, $path, $body, $idempotencyKey);
+
+        return $read === null ? null : self::read(self::name($method, $path), $response, $read);
+    }
+
+    /**
+     * Sends a call, retrying it when that is allowed and the answer says it may help. Any answer but a 2xx throws.
+     *
+     * @param non-empty-string          $method
+     * @param non-empty-string          $path
+     * @param array<string, mixed>|null $body
+     */
+    private function send(string $method, string $path, ?array $body = null, ?string $idempotencyKey = null, string $accept = 'application/json'): HttpResponse
+    {
         $headers = [
             'Authorization' => 'Bearer ' . $this->apiKey,
-            'Accept' => 'application/json',
+            'Accept' => $accept,
             'User-Agent' => 'postilio-php/' . self::VERSION . ' php/' . \PHP_VERSION,
         ];
         if ($body !== null) {
@@ -339,7 +501,7 @@ final class PostilioClient
         $request = new HttpRequest($method, $this->baseUrl . $path, $headers, $json);
         // Sending again cannot do anything twice: a read, or a send the server recognises by its Idempotency-Key.
         $replayable = $method === 'GET' || ($method === 'POST' && $idempotencyKey !== null);
-        $call = $method . ' ' . explode('?', $path, 2)[0];
+        $call = self::name($method, $path);
 
         for ($attempt = 0; ; $attempt++) {
             try {
@@ -352,7 +514,7 @@ final class PostilioClient
                 throw new TransportException("{$call} failed: {$e->getMessage()}", $e->networkError);
             }
             if ($response->status >= 200 && $response->status < 300) {
-                return $read === null ? null : self::read($call, $response, $read);
+                return $response;
             }
             $wait = $this->retryAfter($response) ?? $this->backoff($attempt);
             if ($replayable && \in_array($response->status, self::RETRYABLE_STATUSES, true)
@@ -362,6 +524,12 @@ final class PostilioClient
             }
             throw self::error($call, $response, $this->retryAfter($response));
         }
+    }
+
+    // How exceptions name a call: without its query, which may hold an address.
+    private static function name(string $method, string $path): string
+    {
+        return $method . ' ' . explode('?', $path, 2)[0];
     }
 
     /**

@@ -2,9 +2,9 @@
 
 The package is published on [Packagist](https://packagist.org) as `postilio/postilio-php`. Packagist reads the version
 from the git tag, so `composer.json` holds no `version` field; `PostilioClient::VERSION` (sent in the `User-Agent`) must
-match the tag. Nothing is published yet.
+match the tag.
 
-## Once, before the first release
+## Once, before the first release (done)
 
 1. **The repository** `Postilio/postilio-php` on GitHub, public, with this history pushed and `main` protected (pull
    requests only, signed commits).
@@ -20,7 +20,7 @@ match the tag. Nothing is published yet.
    `PostilioClient::VERSION`. Semantic versioning: a removed or changed public member is a major version (a minor one
    while below 1.0); a new member a minor; a fix a patch. Pre-releases: `0.2.0-alpha.1`. Classes in `Postilio\Internal`
    and members marked `@internal` are not public API.
-2. Run `./build.sh` locally, `tools/test-in-container.sh` for every supported PHP version (8.2 to 8.5), and the
+2. Run `./build.sh` locally, `tools/test-in-container.sh` for every supported PHP version (8.2 to 8.6), and the
    contract tests against a test environment (see `CONTRIBUTING.md`).
 3. Commit (`chore: release 0.2.0`) through a pull request, then tag the merged commit signed and push the tag:
 
@@ -37,7 +37,7 @@ A tag is never moved or reused: a broken release gets a new patch version.
 
 ## Supported PHP versions
 
-The SDK supports the PHP versions that php.net still supports, and no version past its end of life: 8.2 to 8.5 now.
+The SDK supports the PHP versions that php.net still supports, and no version past its end of life: 8.2 to 8.6 now.
 Drop a version in the first minor release after its end of life (PHP 8.2: 31 December 2026), by raising `php` in
 `composer.json` and `phpVersion.min` in `phpstan.neon.dist`; add a new PHP version to the test matrix when it is
 released.
@@ -49,7 +49,7 @@ The `build` workflow (`.github/workflows/build.yml`) runs on every pull request 
 | Job | Steps |
 |---|---|
 | `build` (PHP 8.4) | `./build.sh`: package metadata, code style, static analysis, the tests, the examples and the package contents |
-| `test` (matrix PHP 8.2, 8.3, 8.4, 8.5, plus 8.2 with `--prefer-lowest`) | `composer update`, `vendor/bin/phpunit --exclude-group contract`, the examples |
+| `test` (matrix PHP 8.2, 8.3, 8.4, 8.5, 8.6, plus 8.2 with `--prefer-lowest`) | `composer update`, `vendor/bin/phpunit --exclude-group contract`, the examples |
 
 The contract tests stay out of CI: they need a running Postilio and a test key. Mutation testing stays local, since
 GitHub Actions minutes cost money. There is no release workflow: Packagist reads the tag. `.github/` is

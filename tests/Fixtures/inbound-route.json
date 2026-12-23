@@ -1,0 +1,16 @@
+{
+  "id": "01a15270-3c4d-7e5f-8a6b-7c8d9e0f1a2b",
+  "domainId": "01a1527c-8e14-7b2a-9c51-3f0e2d6a4b10",
+  "domain": "inbound.example.com",
+  "mode": "live",
+  "match": "exact",
+  "value": "support",
+  "action": "webhook",
+  "endpointId": "01a0f3c2-77aa-7c1e-9d2f-0b1c2d3e4f50",
+  "spamAction": "filter_reject",
+  "senderAllow": ["@example.org"],
+  "requireDmarc": true,
+  "paused": false,
+  "description": null,
+  "createdAt": "2026-10-21T13:00:00+00:00"
+}

@@ -3,14 +3,16 @@
   "name": "mail.example.com",
   "status": "pending",
   "checkedAt": null,
+  "checkFailedAt": null,
   "records": [
-    { "type": "CNAME", "name": "pst202610._domainkey.mail.example.com", "value": "pst202610.ft6sub3lbo.dkim.postilio.eu", "status": "unknown" },
-    { "type": "CNAME", "name": "bounce.mail.example.com", "value": "rp.postilio.eu", "status": "unknown" }
+    { "type": "CNAME", "name": "pst1._domainkey.mail.example.com", "value": "pst1.ft6sub3lbo.dkim.pstlmta.net", "status": "unknown" },
+    { "type": "CNAME", "name": "pst2._domainkey.mail.example.com", "value": "pst2.ft6sub3lbo.dkim.pstlmta.net", "status": "unknown" },
+    { "type": "CNAME", "name": "pst-bounces.mail.example.com", "value": "rp.pstlmta.net", "status": "unknown" }
   ],
   "createdAt": "2026-10-04T18:10:09.884+00:00",
   "addedBy": null,
   "failingSince": null,
   "sent30d": 0,
   "dmarc": null,
-  "platformKey": { "type": "TXT", "name": "pst202610.ft6sub3lbo.dkim.postilio.eu", "status": "publishing" }
+  "platformKey": { "type": "TXT", "name": "pst1.ft6sub3lbo.dkim.pstlmta.net", "status": "publishing" }
 }

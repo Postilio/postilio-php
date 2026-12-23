@@ -9,6 +9,7 @@ use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Postilio\Enum\ErrorCode;
 use Postilio\PostilioClient;
+use Postilio\Webhook\InboundReceivedData;
 
 /**
  * Holds the client to spec/openapi-v1.json, the copy of the API's /v1 document: the copy is the one the platform's docs
@@ -23,6 +24,9 @@ final class SpecTest extends TestCase
     // Error bodies are read leniently, and problem details carry a traceId the spec leaves out.
     private const ERROR_SCHEMAS = ['ErrorResponse', 'HttpValidationProblemDetails'];
     private const EXTENSIONS = ['HttpValidationProblemDetails.traceId'];
+
+    // The spec leaves a received message's content open; the inbound guide says it is the data of its webhook event.
+    private const OPEN_SCHEMA = 'JsonElement';
 
     #[Test]
     public function copyMatchesItsFingerprint(): void
@@ -53,9 +57,11 @@ final class SpecTest extends TestCase
             self::markTestSkipped("No platform checkout at {$errors}; set POSTILIO_PLATFORM_DIR to compare with its error codes.");
         }
         $table = explode('## The sandbox', explode('## Error codes', self::read($errors), 2)[1] ?? '', 2)[0];
-        preg_match_all('/^\| `\d{3}` \| `([a-z_]+)` \|/m', $table, $matches);
+        // A row lists one code or several: | `409` | `a`, `b` | … |
+        preg_match_all('/^\| `\d{3}` \| ((?:`[a-z_]+`(?:, )?)+) \|/m', $table, $rows);
+        preg_match_all('/[a-z_]+/', implode(' ', $rows[1]), $matches);
 
-        self::assertEqualsCanonicalizing($matches[1], array_map(static fn(ErrorCode $c): string => $c->value, ErrorCode::cases()));
+        self::assertEqualsCanonicalizing($matches[0], array_map(static fn(ErrorCode $c): string => $c->value, ErrorCode::cases()));
     }
 
     #[Test]
@@ -83,6 +89,9 @@ final class SpecTest extends TestCase
     public static function schemaNames(): iterable
     {
         foreach (array_keys(self::schemas()) as $name) {
+            if ($name === self::OPEN_SCHEMA) {
+                continue;
+            }
             yield $name => [$name];
         }
     }
@@ -140,11 +149,12 @@ final class SpecTest extends TestCase
             }
         }
         $expected = $reference !== null
-            ? ['Postilio\\Model\\' . basename($reference)]
+            ? [basename($reference) === self::OPEN_SCHEMA ? InboundReceivedData::class : 'Postilio\\Model\\' . basename($reference)]
             : match ([$field['type'] ?? null, $field['format'] ?? null]) {
                 ['string', 'date-time'] => [\DateTimeImmutable::class, \DateTimeInterface::class],
                 ['string', 'uuid'], ['string', null] => ['string'],
                 ['integer', 'int16'], ['integer', 'int32'], ['integer', 'int64'] => ['int'],
+                ['number', 'double'] => ['float'],
                 ['boolean', null] => ['bool'],
                 ['array', null], ['object', null] => ['array'],
                 default => [],

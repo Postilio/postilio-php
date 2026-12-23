@@ -25,10 +25,13 @@ use Postilio\Model\ApiUsageOrganization;
 use Postilio\Model\CreatedWebhookEndpoint;
 use Postilio\Model\DmarcCheck;
 use Postilio\Model\DnsRecord;
+use Postilio\Model\DomainCount;
 use Postilio\Model\DomainList;
 use Postilio\Model\DomainResponse;
 use Postilio\Model\EmailDetails;
 use Postilio\Model\EmailEvent;
+use Postilio\Model\EmailProblemGroup;
+use Postilio\Model\EmailProblems;
 use Postilio\Model\ErrorResponse;
 use Postilio\Model\HttpValidationProblemDetails;
 use Postilio\Model\PlatformKeyRecord;
@@ -139,18 +142,89 @@ final class ResponseModelTest extends TestCase
                 status: DomainStatus::Pending,
                 checkedAt: null,
                 records: [
-                    new DnsRecord('CNAME', 'pst202610._domainkey.mail.example.com', 'pst202610.ft6sub3lbo.dkim.postilio.eu', DnsRecordStatus::Unknown),
-                    new DnsRecord('CNAME', 'bounce.mail.example.com', 'rp.postilio.eu', DnsRecordStatus::Unknown),
+                    new DnsRecord('CNAME', 'pst1._domainkey.mail.example.com', 'pst1.ft6sub3lbo.dkim.pstlmta.net', DnsRecordStatus::Unknown),
+                    new DnsRecord('CNAME', 'pst2._domainkey.mail.example.com', 'pst2.ft6sub3lbo.dkim.pstlmta.net', DnsRecordStatus::Unknown),
+                    new DnsRecord('CNAME', 'pst-bounces.mail.example.com', 'rp.pstlmta.net', DnsRecordStatus::Unknown),
                 ],
                 createdAt: new \DateTimeImmutable('2026-10-04T18:10:09.884+00:00'),
                 addedBy: null,
                 failingSince: null,
                 sent30d: 0,
                 dmarc: null,
-                platformKey: new PlatformKeyRecord('TXT', 'pst202610.ft6sub3lbo.dkim.postilio.eu', PlatformKeyStatus::Publishing),
+                platformKey: new PlatformKeyRecord('TXT', 'pst1.ft6sub3lbo.dkim.pstlmta.net', PlatformKeyStatus::Publishing),
+                checkFailedAt: null,
+                newRecords: null,
             ),
             DomainResponse::fromArray(Fixtures::json('domain-created.json')),
         );
+    }
+
+    #[Test]
+    public function domainResponseReadsADomainOfferedTheMoveToTheNewNames(): void
+    {
+        $domain = DomainResponse::fromArray(Fixtures::json('domain-migration.json'));
+
+        self::assertSame(DomainStatus::PartiallyVerified, $domain->status);
+        self::assertEquals(new \DateTimeImmutable('2026-12-01T10:05:00+00:00'), $domain->checkFailedAt);
+        self::assertEquals(
+            new DnsRecord('CNAME', 'bounce.mail.example.com', 'rp.postilio.eu', DnsRecordStatus::Found, 'rp.pstlmta.net', 'pst-bounces.mail.example.com'),
+            $domain->records[1],
+        );
+        self::assertEquals(
+            [new DnsRecord('CNAME', 'pst2._domainkey.mail.example.com', 'pst2.ft6sub3lbo.dkim.pstlmta.net', DnsRecordStatus::Missing)],
+            $domain->newRecords,
+        );
+        self::assertEquals(new DmarcCheck(DmarcStatus::Monitoring, 'mail.example.com', ['v=DMARC1; p=none'], ['no_reports'], 'none', false), $domain->dmarc);
+    }
+
+    #[Test]
+    public function dmarcCheckReadsAPolicyUnderTest(): void
+    {
+        $check = DmarcCheck::fromArray(['status' => 'valid', 'policyDomain' => 'example.com', 'records' => ['v=DMARC1; p=reject; t=y'], 'issues' => [], 'policy' => 'quarantine', 'testing' => true]);
+
+        self::assertSame('quarantine', $check->policy);
+        self::assertTrue($check->testing);
+    }
+
+    #[Test]
+    public function emailProblemsReadsTheDocsExample(): void
+    {
+        self::assertEquals(
+            new EmailProblems(
+                period: '7d',
+                from: new \DateTimeImmutable('2026-10-16T00:00:00+00:00'),
+                to: new \DateTimeImmutable('2026-10-22T14:05:09+00:00'),
+                domain: null,
+                data: [new EmailProblemGroup(
+                    EmailStatus::Bounced,
+                    EmailEventReason::RecipientRejected,
+                    12,
+                    [new DomainCount('mail.example.com', 12)],
+                    ['01929a3c-5e1f-7a4b-9c2d-3e4f5a6b7c8d'],
+                )],
+            ),
+            EmailProblems::fromArray(Fixtures::json('email-problems.json')),
+        );
+    }
+
+    #[Test]
+    public function emailProblemGroupOfAComplaintHasNoReason(): void
+    {
+        $group = EmailProblemGroup::fromArray(['status' => 'complained', 'reason' => null, 'messages' => 1, 'byDomain' => [], 'examples' => []]);
+
+        self::assertSame(EmailStatus::Complained, $group->status);
+        self::assertNull($group->reason);
+    }
+
+    #[Test]
+    public function webhookEndpointReadsTheInboundEvent(): void
+    {
+        $data = json_decode(Fixtures::item('webhook-endpoint-list.json', 'data', 0), true, flags: \JSON_THROW_ON_ERROR);
+        self::assertIsArray($data);
+
+        $endpoint = WebhookEndpointResponse::fromArray(['events' => ['inbound']] + $data);
+
+        self::assertSame([WebhookEventType::Inbound], $endpoint->events);
     }
 
     #[Test]
@@ -163,7 +237,7 @@ final class ResponseModelTest extends TestCase
         self::assertSame(DnsRecordStatus::Found, $list->data[0]->records[1]->status);
         self::assertSame('Ada Lovelace', $list->data[0]->addedBy);
         self::assertSame(1250, $list->data[0]->sent30d);
-        self::assertEquals(new DmarcCheck(DmarcStatus::Monitoring, 'mail.example.com', ['v=DMARC1; p=none'], ['no_reports']), $list->data[0]->dmarc);
+        self::assertEquals(new DmarcCheck(DmarcStatus::Monitoring, 'mail.example.com', ['v=DMARC1; p=none'], ['no_reports'], 'none', false), $list->data[0]->dmarc);
         self::assertSame(PlatformKeyStatus::Published, $list->data[0]->platformKey?->status);
     }
 
@@ -290,11 +364,20 @@ final class ResponseModelTest extends TestCase
                 final: false,
                 resetsAt: new \DateTimeImmutable('2026-11-01T00:00:00+00:00'),
                 organization: new ApiUsageOrganization('growth', UsageState::Warning),
-                project: new ApiProjectUsage('0199b3c0-6f3a-7d2e-9a41-2c8e5d7f1a20', 12040, 12101, 61, 11950, 88, 2),
+                project: new ApiProjectUsage('0199b3c0-6f3a-7d2e-9a41-2c8e5d7f1a20', 12040, 12101, 61, 11950, 88, 2, received: null),
                 apiKey: new ApiKeyMonthUsage('0199b3c4-2b71-7c05-8e6d-5a9f3c1e7b42', 8020, 7981, 39, 7915, 64, 2),
             ),
             ApiUsage::fromArray(Fixtures::json('usage.json')),
         );
+    }
+
+    #[Test]
+    public function apiProjectUsageReadsTheInboundMailReceived(): void
+    {
+        $usage = Fixtures::json('usage.json');
+        self::assertIsArray($usage['project']);
+
+        self::assertSame(40, ApiProjectUsage::fromArray(['received' => 40] + $usage['project'])->received);
     }
 
     #[Test]
