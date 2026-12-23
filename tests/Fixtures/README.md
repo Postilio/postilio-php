@@ -13,4 +13,5 @@ Payloads the model tests read. Two kinds:
 - **Written from the OpenAPI schemas**, for answers the docs show no example of: `domain-verified.json` (its `dmarc`
   is the fragment in domains.md), `domain-migration.json` (its `records` and `newRecords` are the fragment in
   domains.md), `suppression-list.json`, `created-webhook-endpoint.json`,
-  `webhook-endpoint-list.json`, `rotated-webhook-secret.json` and `webhook-delivery-list.json`.
+  `webhook-endpoint-list.json`, `rotated-webhook-secret.json`, `webhook-delivery-list.json`, `inbound-domain.json`,
+  `inbound-route.json` and `inbound-message-list.json`.

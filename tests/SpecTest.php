@@ -9,6 +9,7 @@ use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Postilio\Enum\ErrorCode;
 use Postilio\PostilioClient;
+use Postilio\Webhook\InboundReceivedData;
 
 /**
  * Holds the client to spec/openapi-v1.json, the copy of the API's /v1 document: the copy is the one the platform's docs
@@ -24,13 +25,8 @@ final class SpecTest extends TestCase
     private const ERROR_SCHEMAS = ['ErrorResponse', 'HttpValidationProblemDetails'];
     private const EXTENSIONS = ['HttpValidationProblemDetails.traceId'];
 
-    // The inbound API is in an invite-only preview and may still change; the client follows once it opens (POS-351).
-    private const DEFERRED_PATH_PREFIX = '/v1/inbound';
-    private const DEFERRED_ERROR_PREFIX = 'inbound_';
-    private const DEFERRED_SCHEMAS = [
-        'CreateInboundDomainRequest', 'CreateInboundRouteRequest', 'InboundDomainList', 'InboundDomainResponse', 'InboundMessageDetail',
-        'InboundMessageList', 'InboundMessageResponse', 'InboundRouteList', 'InboundRouteResponse', 'JsonElement', 'UpdateInboundRouteRequest',
-    ];
+    // The spec leaves a received message's content open; the inbound guide says it is the data of its webhook event.
+    private const OPEN_SCHEMA = 'JsonElement';
 
     #[Test]
     public function copyMatchesItsFingerprint(): void
@@ -61,20 +57,18 @@ final class SpecTest extends TestCase
             self::markTestSkipped("No platform checkout at {$errors}; set POSTILIO_PLATFORM_DIR to compare with its error codes.");
         }
         $table = explode('## The sandbox', explode('## Error codes', self::read($errors), 2)[1] ?? '', 2)[0];
-        preg_match_all('/^\| `\d{3}` \| `([a-z_]+)` \|/m', $table, $matches);
-        $documented = array_filter($matches[1], static fn(string $code): bool => !str_starts_with($code, self::DEFERRED_ERROR_PREFIX));
+        // A row lists one code or several: | `409` | `a`, `b` | … |
+        preg_match_all('/^\| `\d{3}` \| ((?:`[a-z_]+`(?:, )?)+) \|/m', $table, $rows);
+        preg_match_all('/[a-z_]+/', implode(' ', $rows[1]), $matches);
 
-        self::assertEqualsCanonicalizing(array_values($documented), array_map(static fn(ErrorCode $c): string => $c->value, ErrorCode::cases()));
+        self::assertEqualsCanonicalizing($matches[0], array_map(static fn(ErrorCode $c): string => $c->value, ErrorCode::cases()));
     }
 
     #[Test]
     public function clientHasOneMethodPerOperation(): void
     {
         $operations = [];
-        foreach (self::paths() as $route => $path) {
-            if (str_starts_with($route, self::DEFERRED_PATH_PREFIX)) {
-                continue;
-            }
+        foreach (self::paths() as $path) {
             foreach ($path as $operation) {
                 $operations[] = lcfirst(self::string($operation, 'operationId'));
             }
@@ -95,7 +89,7 @@ final class SpecTest extends TestCase
     public static function schemaNames(): iterable
     {
         foreach (array_keys(self::schemas()) as $name) {
-            if (\in_array($name, self::DEFERRED_SCHEMAS, true)) {
+            if ($name === self::OPEN_SCHEMA) {
                 continue;
             }
             yield $name => [$name];
@@ -155,11 +149,12 @@ final class SpecTest extends TestCase
             }
         }
         $expected = $reference !== null
-            ? ['Postilio\\Model\\' . basename($reference)]
+            ? [basename($reference) === self::OPEN_SCHEMA ? InboundReceivedData::class : 'Postilio\\Model\\' . basename($reference)]
             : match ([$field['type'] ?? null, $field['format'] ?? null]) {
                 ['string', 'date-time'] => [\DateTimeImmutable::class, \DateTimeInterface::class],
                 ['string', 'uuid'], ['string', null] => ['string'],
                 ['integer', 'int16'], ['integer', 'int32'], ['integer', 'int64'] => ['int'],
+                ['number', 'double'] => ['float'],
                 ['boolean', null] => ['bool'],
                 ['array', null], ['object', null] => ['array'],
                 default => [],

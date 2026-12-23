@@ -72,6 +72,18 @@ final class Json
     }
 
     /** @param array<mixed> $data */
+    public static function nullableFloat(array $data, string $key): ?float
+    {
+        $value = $data[$key] ?? null;
+
+        return match (true) {
+            $value === null => null,
+            \is_int($value), \is_float($value) => (float) $value,
+            default => throw self::invalid($key, 'a number or null'),
+        };
+    }
+
+    /** @param array<mixed> $data */
     public static function nullableInt(array $data, string $key): ?int
     {
         $value = $data[$key] ?? null;

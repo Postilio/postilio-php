@@ -1,0 +1,31 @@
+{
+  "data": [
+    {
+      "id": "01a1527c-8e14-7b2a-9c51-3f0e2d6a4b10",
+      "routeId": "01a15270-3c4d-7e5f-8a6b-7c8d9e0f1a2b",
+      "domainId": "01a15270-0000-7e5f-8a6b-7c8d9e0f1a2b",
+      "test": false,
+      "receivedAt": "2026-10-21T13:52:48.611+00:00",
+      "status": "stored",
+      "filteredReason": null,
+      "expiredReason": null,
+      "mailFrom": "marie@example.org",
+      "recipients": ["support@inbound.example.com"],
+      "from": "marie@example.org",
+      "subject": null,
+      "messageId": "<a@example.org>",
+      "inReplyTo": null,
+      "relatedEmailId": null,
+      "sizeBytes": 2048,
+      "attachmentCount": 1,
+      "spamScore": 1.2,
+      "spamVerdict": "clean",
+      "dmarc": "pass",
+      "parseError": null,
+      "deliveredAt": null,
+      "contentExpiresAt": "2026-10-25T13:52:48.611+00:00",
+      "contentDeleted": false
+    }
+  ],
+  "next": "01a15270-3c4d-7e5f-8a6b-7c8d9e0f1a2b"
+}
